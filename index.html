@@ -11453,6 +11453,21 @@ renderOverview=function(){
   }catch(e){}
 };
 
+
+// Movimientos de los clubes de la IA: pases y contratos comerciales recientes (el servidor los va registrando)
+const _renderMarketAI=renderMarket;
+renderMarket=function(){
+  _renderMarketAI.apply(this,arguments);
+  try{
+    const el=document.getElementById('view-market');if(!el||el.querySelector('.ai-news'))return;
+    const mv=(G.aiMoves||[]).slice(-8).reverse(),dl=(G.aiDeals||[]).slice(-8).reverse();
+    if(!mv.length&&!dl.length)return;
+    const KIND={camiseta:'👕 camiseta',indumentaria:'🧢 indumentaria',vallas:'📺 vallas'};
+    const mrows=mv.map(m=>`<div class="log-item"><strong>${onEsc(m.n)}</strong> (${m.sk}) · ${onEsc(m.from)} → ${onEsc(m.to)}<span>${money(m.fee)}</span></div>`).join('')||'<div class="empty">Todavía no hubo pases importantes.</div>';
+    const drows=dl.map(d=>`<div class="log-item"><strong>${onEsc(d.club)}</strong> firmó con ${onEsc(d.brand)} · ${KIND[d.kind]||onEsc(d.kind)}<span>${money(d.pay)} por fecha</span></div>`).join('')||'<div class="empty">Sin novedades comerciales.</div>';
+    el.insertAdjacentHTML('beforeend',`<div class="grid grid-2 ai-news" style="margin-top:14px"><div class="panel"><div class="section-row"><h3>Pases entre clubes</h3><span class="small text-muted">Últimos movimientos</span></div>${mrows}</div><div class="panel"><div class="section-row"><h3>Negocios de los clubes</h3><span class="small text-muted">Sponsors, indumentaria y vallas</span></div>${drows}</div></div>`);
+  }catch(e){}
+};
 </script>
 </body>
 </html>
