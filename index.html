@@ -11019,7 +11019,7 @@ function onStartGame(){
   closeModal();
   try{UI.selPlayer=null;UI.selSlot=null;}catch(e){}
   renderAll();switchView('overview');
-  try{setTimeout(()=>{try{onAutoBC();}catch(e){console.error('autobc',e);}},400);}catch(e){}
+  try{setTimeout(()=>{try{onChampCheck();onAutoBC();}catch(e){console.error('autobc',e);}},400);}catch(e){}
   onStartPoll();
   try{onNotifInit();}catch(e){}
   if(!onLS('fmo_welcome1')){onLS('fmo_welcome1','1');openModal('¡Bienvenido a la liga!','<p>Se juegan <strong>tres cortes por día: a las 13:00, 17:00 y 21:00</strong> (hora de Argentina), para todos a la vez.</p><p>Hasta la próxima fecha armá tu equipo y mandá ofertas por jugadores: <strong>el mercado se resuelve en cada corte</strong> y gana la oferta más alta.</p><p>Tocá el título de arriba (Temporada…) para ver el menú de la liga.</p>',[{label:'A jugar',primary:true,action:closeModal}]);}
@@ -11254,8 +11254,37 @@ function goFacilities(){
   }catch(e){}},80);
 }
 
+// Pantallas de campeon en la liga online: el estado llega del servidor, asi que se detectan los titulos nuevos y se muestran una sola vez
+function onChampKey(){return 'fo_champ_'+(ON.member?ON.member.league_id+'_'+ON.member.team_id:'x');}
+function onChampCheck(){
+  if(!ON.ready||!G||G.unemployed)return;
+  let seen={};try{seen=JSON.parse(onLS(onChampKey())||'{}');}catch(e){}
+  const me=G.userTeamId,S=G.season,out=[];
+  const add=(k,o)=>{if(seen[k])return;seen[k]=1;out.push(o);};
+  if(G.cup&&G.cup.champion===me)add('ca-'+S,{k:'ca-'+S,kind:'ca',prize:CUP_PRIZES[5]});
+  if(G.lib&&G.lib.champion===me)add('lib-'+S,{k:'lib-'+S,kind:'lib'});
+  if(G.sud&&G.sud.champion===me)add('sud-'+S,{k:'sud-'+S,kind:'sud'});
+  const h=(G.seasonHistory||[]).slice(-1)[0];
+  if(h&&h.season>=S-1&&h.club===getTeam(me).n){
+    if(h.pos===1)add('liga-'+h.season,{k:'liga-'+h.season,kind:'liga',label:divLabel(h.division),prize:DIV_CHAMP_PRIZE[h.division]});
+    else if(h.promoted&&h.division>1)add('up-'+h.season,{k:'up-'+h.season,kind:'up',label:divLabel(h.division-1),pos:h.pos});
+    const c=h.champ||{};
+    if(c.ca)add('ca-'+h.season,{k:'ca-h'+h.season,kind:'ca',prize:CUP_PRIZES[5]});
+    if(c.lib)add('lib-'+h.season,{k:'lib-h'+h.season,kind:'lib'});
+    if(c.sud)add('sud-'+h.season,{k:'sud-h'+h.season,kind:'sud'});
+  }
+  (G.messages||[]).slice(0,8).forEach(m=>{
+    if(m.season>=S-1&&/¡Campeón!/.test(m.detail||'')&&/Supercopa|Recopa|Intercontinental/.test(m.title||''))
+      add('x-'+m.title+'-'+m.season,{k:'x-'+m.title+'-'+m.season,kind:'extra',label:String(m.title).replace(/^.*·\s*/,'')});
+  });
+  try{onLS(onChampKey(),JSON.stringify(seen));}catch(e){}
+  out.forEach(o=>{try{CHAMP_Q.push(o);}catch(e){}});
+  if(out.length)setTimeout(()=>{try{champShow();}catch(e){}},500);
+}
+
 // Despues de cada corte: resumen de mi partido con acceso al relato / animacion
 function onAfterTick(prevRound){
+  try{onChampCheck();}catch(e){console.error('champ',e);}
   try{if(onAutoBC())return;}catch(e){console.error('autobc',e);}
   try{
     const me=G.userTeamId,all=G.fixtures.concat(G.otherFixtures||[]);
