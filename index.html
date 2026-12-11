@@ -6261,13 +6261,38 @@ function clubOptions(selected){
   const sel=g=>G.teams.filter(g).sort((a,b)=>a.n.localeCompare(b.n,'es')).map(t=>`<option value="${t.id}" ${t.id===selected?'selected':''}>${esc(t.n)}</option>`).join('');
   return `<option value="ALL" ${selected==='ALL'?'selected':''}>Todos los clubes</option>${[1,2,3,4].map(d=>`<optgroup label="${divLabel(d)}">${sel(t=>t.division===d&&t.id!==user.id)}</optgroup>`).join('')}`;
 }
+// Mercado > Clubes: la plantilla completa de cualquier club (no solo los jugadores en venta) y el nivel de los clubes del exterior
+function clubSquadHTML(){
+  const me=getUserTeam(),hum=id=>{try{return (typeof humInfo==='function')?humInfo(id):null;}catch(e){return null;}};
+  const sel=UI.mTeam&&getTeam(UI.mTeam)&&!getTeam(UI.mTeam).foreign&&UI.mTeam!==me.id?UI.mTeam:null;
+  const opts='<option value="">Elegí un club…</option>'+[1,2,3,4].map(d=>`<optgroup label="${divLabel(d)}">${G.teams.filter(t=>!t.foreign&&t.division===d&&t.id!==me.id).sort((a,b)=>a.n.localeCompare(b.n,'es')).map(t=>`<option value="${t.id}" ${t.id===sel?'selected':''}>${esc(t.n)}${hum(t.id)?' · manager '+esc(hum(t.id)):''}</option>`).join('')}</optgroup>`).join('');
+  let body='<div class="empty">Elegí un club para ver su plantel completo: jugadores, medias, contratos y sueldos.</div>';
+  if(sel){
+    const c=getTeam(sel),isHum=!!hum(sel);
+    let list=G.players.filter(p=>p.tId===sel);
+    const all=list.length;
+    if(UI.mPos&&UI.mPos!=='ALL')list=list.filter(p=>p.pos===UI.mPos);
+    list=list.sort((a,b)=>b.skill-a.skill||a.age-b.age);
+    const top=G.players.filter(p=>p.tId===sel).sort((a,b)=>b.skill-a.skill).slice(0,11),ovr=top.length?Math.round(top.reduce((a,p)=>a+p.skill,0)/top.length):0;
+    body=`<div class="section-row"><h3>${crest(c,'goal')} ${esc(c.n)}</h3><span class="small text-muted">${esc(divLabel(c.division))} · media del once ${ovr} · ${all} jugadores${isHum?' · manager '+esc(hum(sel)):''}</span></div>
+    <div class="filters"><div class="filter-group">${chip('Todos',!UI.mPos||UI.mPos==='ALL',"setUI('mPos','ALL')")}${POS_ORDER.map(k=>chip(shortPos(k),UI.mPos===k,`setUI('mPos','${k}')`)).join('')}</div></div>
+    ${isHum?'<p class="small text-muted">Es el club de otro manager de la liga: podés ver su plantel, pero sus jugadores no se pueden ofertar desde acá.</p>':''}
+    ${list.length?`<div class="table-wrap"><table class="ms-table"><thead><tr><th>Jugador</th><th>Pos.</th><th>Edad</th><th>Media</th><th>Pot.</th><th>Contrato</th><th>Valor</th><th>Sueldo/fecha</th><th></th></tr></thead><tbody>${list.map(p=>`<tr><td><span class="player-name">${esc(p.name)}</span>${p.loan?' <span class="badge badge-neutral">cedido</span>':''}</td><td>${roleTag(p)}</td><td>${p.age}</td><td><span class="rating">${p.skill}</span></td><td>${p.potential}</td><td>${p.contract} temp.</td><td>${money(p.value)}</td><td>${money(p.wage)}</td><td>${isHum||p.loan?'':`<button class="btn btn-sm btn-primary" onclick="openNegotiation(${p.id})">Negociar</button> <button class="btn btn-sm" onclick="openLoanIn(${p.id})" title="Pedirlo a préstamo hasta fin de temporada">Préstamo</button>`}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">No hay jugadores en esa posición.</div>'}`;
+  }
+  const fc={};FOREIGN_CLUBS.filter(x=>x.country&&x.country!=='Europa').forEach(x=>{(fc[x.country]=fc[x.country]||[]).push(x);});
+  const frows=Object.keys(fc).sort().map(k=>`<tr><td><strong>${esc(k)}</strong></td><td>${fc[k].sort((a,b)=>b.power-a.power).map(x=>`${esc(x.n)} <span class="rating">${x.power}</span>`).join(' · ')}</td></tr>`).join('');
+  return `<div class="panel"><div class="section-row"><h3>Clubes</h3><span class="small text-muted">Plantel completo de cualquier club</span></div><div class="filters"><div class="filter-group"><label class="small text-muted" for="m-team">Club</label><select id="m-team" class="form-control" onchange="setUI('mTeam',this.value)">${opts}</select></div></div>${body}
+  <div class="divider"></div><details><summary><strong>Clubes del exterior (Libertadores y Sudamericana)</strong></summary><p class="small text-muted" style="margin-top:8px">Los clubes de otros países no tienen jugadores individuales: se juegan con un nivel de equipo (equivale a la media de su once). No se pueden fichar jugadores de ellos.</p><div class="table-wrap"><table class="ms-table"><thead><tr><th>País</th><th>Clubes y nivel</th></tr></thead><tbody>${frows}</tbody></table></div></details></div>`;
+}
 function renderMarket(){
   const team=getUserTeam(),offers=G.offersIn||[];
-  const tabs=`<div class="filters"><div class="filter-group">${chip('Jugadores en venta',UI.marketTab==='sale',"setUI('marketTab','sale')")}${chip('Ojeador',UI.marketTab==='scout',"setUI('marketTab','scout')")}${chip(`Ofertas recibidas${offers.length?` (${offers.length})`:''}`,UI.marketTab==='offers',"setUI('marketTab','offers')")}${chip('Cesiones',UI.marketTab==='loans',"setUI('marketTab','loans')")}</div></div>`;
+  const tabs=`<div class="filters"><div class="filter-group">${chip('Jugadores en venta',UI.marketTab==='sale',"setUI('marketTab','sale')")}${chip('Clubes',UI.marketTab==='clubs',"setUI('marketTab','clubs')")}${chip('Ojeador',UI.marketTab==='scout',"setUI('marketTab','scout')")}${chip(`Ofertas recibidas${offers.length?` (${offers.length})`:''}`,UI.marketTab==='offers',"setUI('marketTab','offers')")}${chip('Cesiones',UI.marketTab==='loans',"setUI('marketTab','loans')")}</div></div>`;
   let body='';
-  if(UI.marketTab==='scout'){
+  if(UI.marketTab==='clubs'){
+    body=clubSquadHTML();
+  }else if(UI.marketTab==='scout'){
     body=scoutPanelHTML();
-  }else if(UI.marketTab==='sale'||UI.marketTab==='clubs'||UI.marketTab==='free'){
+  }else if(UI.marketTab==='sale'||UI.marketTab==='free'){
     let list=G.players.filter(p=>p.tId&&p.tId!==team.id&&getTeam(p.tId)&&aiOnSale(p));
     if(UI.mClub!=='ALL')list=list.filter(p=>p.tId===UI.mClub);
     if(UI.mPos!=='ALL')list=list.filter(p=>p.pos===UI.mPos);
