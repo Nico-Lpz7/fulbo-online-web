@@ -3062,6 +3062,53 @@ function topUpSquad(teamId,target=MIN_SQUAD){
   while(roster.length<target){const p=youthFor(teamId,pick(['DEF','MED','MED','DEL']),q);G.players.push(p);roster.push(p);}
   ensureSquad(teamId);
 }
+
+// ---------------------------------------------------------------------------
+// Planteles de los clubes del exterior (Libertadores / Sudamericana): jugadores reales en el mercado.
+// Los partidos siguen usando el nivel del club (power); el plantel se calibra para que la media de su once coincida.
+// ---------------------------------------------------------------------------
+const FOR_SHAPE={ARQ:2,DEF:6,MED:7,DEL:5},FOR_MIN={ARQ:2,DEF:5,MED:5,DEL:3};
+function foreignAvgXI(id){
+  const ps=G.players.filter(p=>p.tId===id).sort((a,b)=>b.skill-a.skill);
+  const take=(pos,n)=>ps.filter(p=>p.pos===pos).slice(0,n);
+  const xi=take('ARQ',1).concat(take('DEF',4),take('MED',3),take('DEL',3));
+  return xi.length?xi.reduce((a,p)=>a+p.skill,0)/xi.length:0;
+}
+function foreignCalibrate(t,force){
+  const avg=foreignAvgXI(t.id);if(!avg)return;
+  const d=Math.round(t.power-avg);if(!force&&Math.abs(d)<2)return;
+  G.players.forEach(p=>{
+    if(p.tId!==t.id||p.loan)return;
+    const sk=clamp(p.skill+d,45,95);if(sk===p.skill)return;
+    p.potential=Math.max(sk,clamp(p.potential+d,45,97));p.skill=sk;
+    p.wage=Math.round(sk*sk*3.2+6500);p.value=calcValue(p);
+    try{genAttrs(p);}catch(e){}
+  });
+}
+function foreignFill(t,shape,opts){
+  const roster=G.players.filter(p=>p.tId===t.id);
+  Object.keys(shape).forEach(pos=>{
+    let n=roster.filter(p=>p.pos===pos).length;
+    while(n<shape[pos]){
+      const young=opts&&opts.young;
+      const p=newPlayer(G.nextPlayerId++,t.id,young?t.power-14:t.power-(roster.length<11?0:8),pos,{roster,age:young?rand(18,22):undefined});
+      G.players.push(p);roster.push(p);n++;
+    }
+  });
+}
+function ensureForeignSquads(){
+  if(G.forSq)return;
+  FOREIGN_CLUBS.forEach(t=>{foreignFill(t,FOR_SHAPE);foreignCalibrate(t,true);});
+  G.forSq=G.season||1;
+}
+// Despues de una venta o de un cierre de temporada: se reponen los puestos que quedaron cortos y se reajusta el nivel del plantel
+function foreignRefill(onlyId){
+  FOREIGN_CLUBS.forEach(t=>{
+    if(onlyId&&t.id!==onlyId)return;
+    foreignFill(t,onlyId?FOR_MIN:FOR_SHAPE,{young:true});
+    if(!onlyId)foreignCalibrate(t,false);
+  });
+}
 function rolloverPlayers(){
   const user=G.userTeamId,train=G.fac.training,report={retired:[],expired:[],youth:[],up:[],down:[],by:{}};
   const loanNotes=resolveLoans();report.loans=loanNotes;
@@ -3089,6 +3136,7 @@ function rolloverPlayers(){
   // Cantera propia: los juveniles se desarrollan en las inferiores y se suben a mano
   report.academy=academyRollover();
   G.teams.forEach(t=>{if(humanCtx(t.id))ensureSquad(t.id);else topUpSquad(t.id,MIN_SQUAD);});
+  try{if(G.forSq)foreignRefill();}catch(e){}
   return report;
 }
 function startNextSeason(newClubId){
@@ -4777,7 +4825,7 @@ function execBid(b,p,free){
   if(free){const i=G.market.findIndex(x=>x.id===p.id);if(i>=0)G.market.splice(i,1);G.players.push(p);}
   p.tId=b.buyer;p.wage=b.wage||p.wage;p.contract=b.years||p.contract;p.coolUntil=0;delete p.tl;delete p.ll;delete p.loan;
   dropOffersEverywhere(p.id);
-  if(fromId){try{ensureSquad(fromId);if(!isHumanId(fromId))topUpSquad(fromId,MIN_SQUAD);}catch(e){}}
+  if(fromId){try{ensureSquad(fromId);if(!isHumanId(fromId))topUpSquad(fromId,MIN_SQUAD);if(seller&&seller.foreign)foreignRefill(fromId);}catch(e){}}
   if(isHumanId(b.buyer))inCtx(b.buyer,()=>{logEvent('Fichaje cerrado',`${p.name} llegó${seller?' desde '+seller.n:' como jugador libre'} por ${money(b.amount)} (sueldo ${money(b.wage)}, ${b.years} temp.).`);fixLineup();});
   if(fromId&&isHumanId(fromId))inCtx(fromId,()=>{logEvent('Venta cerrada',`${p.name} se fue a ${buyer.n} por ${money(b.amount)}.`);fixLineup();});
 }
@@ -6256,16 +6304,21 @@ function sortRoster(list,key){
   }[key]||((a,b)=>b.skill-a.skill);
   return list.slice().sort(cmp);
 }
+function foreignOpts(selected){
+  if(!G.forSq)return '';
+  const fc={};FOREIGN_CLUBS.filter(x=>x.country&&x.country!=='Europa').forEach(x=>{(fc[x.country]=fc[x.country]||[]).push(x);});
+  return Object.keys(fc).sort().map(k=>`<optgroup label="${esc(k)}">${fc[k].sort((a,b)=>a.n.localeCompare(b.n,'es')).map(t=>`<option value="${t.id}" ${t.id===selected?'selected':''}>${esc(t.n)}</option>`).join('')}</optgroup>`).join('');
+}
 function clubOptions(selected){
   const user=getUserTeam();
   const sel=g=>G.teams.filter(g).sort((a,b)=>a.n.localeCompare(b.n,'es')).map(t=>`<option value="${t.id}" ${t.id===selected?'selected':''}>${esc(t.n)}</option>`).join('');
-  return `<option value="ALL" ${selected==='ALL'?'selected':''}>Todos los clubes</option>${[1,2,3,4].map(d=>`<optgroup label="${divLabel(d)}">${sel(t=>t.division===d&&t.id!==user.id)}</optgroup>`).join('')}`;
+  return `<option value="ALL" ${selected==='ALL'?'selected':''}>Todos los clubes</option>${[1,2,3,4].map(d=>`<optgroup label="${divLabel(d)}">${sel(t=>t.division===d&&t.id!==user.id)}</optgroup>`).join('')}${foreignOpts(selected)}`;
 }
 // Mercado > Clubes: la plantilla completa de cualquier club (no solo los jugadores en venta) y el nivel de los clubes del exterior
 function clubSquadHTML(){
   const me=getUserTeam(),hum=id=>{try{return (typeof humInfo==='function')?humInfo(id):null;}catch(e){return null;}};
-  const sel=UI.mTeam&&getTeam(UI.mTeam)&&!getTeam(UI.mTeam).foreign&&UI.mTeam!==me.id?UI.mTeam:null;
-  const opts='<option value="">Elegí un club…</option>'+[1,2,3,4].map(d=>`<optgroup label="${divLabel(d)}">${G.teams.filter(t=>!t.foreign&&t.division===d&&t.id!==me.id).sort((a,b)=>a.n.localeCompare(b.n,'es')).map(t=>`<option value="${t.id}" ${t.id===sel?'selected':''}>${esc(t.n)}${hum(t.id)?' · manager '+esc(hum(t.id)):''}</option>`).join('')}</optgroup>`).join('');
+  const sel=UI.mTeam&&getTeam(UI.mTeam)&&(!getTeam(UI.mTeam).foreign||G.forSq)&&UI.mTeam!==me.id?UI.mTeam:null;
+  const opts='<option value="">Elegí un club…</option>'+[1,2,3,4].map(d=>`<optgroup label="${divLabel(d)}">${G.teams.filter(t=>!t.foreign&&t.division===d&&t.id!==me.id).sort((a,b)=>a.n.localeCompare(b.n,'es')).map(t=>`<option value="${t.id}" ${t.id===sel?'selected':''}>${esc(t.n)}${hum(t.id)?' · manager '+esc(hum(t.id)):''}</option>`).join('')}</optgroup>`).join('')+foreignOpts(sel);
   let body='<div class="empty">Elegí un club para ver su plantel completo: jugadores, medias, contratos y sueldos.</div>';
   if(sel){
     const c=getTeam(sel),isHum=!!hum(sel);
@@ -6274,7 +6327,7 @@ function clubSquadHTML(){
     if(UI.mPos&&UI.mPos!=='ALL')list=list.filter(p=>p.pos===UI.mPos);
     list=list.sort((a,b)=>b.skill-a.skill||a.age-b.age);
     const top=G.players.filter(p=>p.tId===sel).sort((a,b)=>b.skill-a.skill).slice(0,11),ovr=top.length?Math.round(top.reduce((a,p)=>a+p.skill,0)/top.length):0;
-    body=`<div class="section-row"><h3>${crest(c,'goal')} ${esc(c.n)}</h3><span class="small text-muted">${esc(divLabel(c.division))} · media del once ${ovr} · ${all} jugadores${isHum?' · manager '+esc(hum(sel)):''}</span></div>
+    body=`<div class="section-row"><h3>${crest(c,'goal')} ${esc(c.n)}</h3><span class="small text-muted">${esc(c.foreign?(c.country||'Exterior'):divLabel(c.division))} · media del once ${ovr} · ${all} jugadores${isHum?' · manager '+esc(hum(sel)):''}</span></div>
     <div class="filters"><div class="filter-group">${chip('Todos',!UI.mPos||UI.mPos==='ALL',"setUI('mPos','ALL')")}${POS_ORDER.map(k=>chip(shortPos(k),UI.mPos===k,`setUI('mPos','${k}')`)).join('')}</div></div>
     ${isHum?'<p class="small text-muted">Es el club de otro manager de la liga: podés ver su plantel, pero sus jugadores no se pueden ofertar desde acá.</p>':''}
     ${list.length?`<div class="table-wrap"><table class="ms-table"><thead><tr><th>Jugador</th><th>Pos.</th><th>Edad</th><th>Media</th><th>Pot.</th><th>Contrato</th><th>Valor</th><th>Sueldo/fecha</th><th></th></tr></thead><tbody>${list.map(p=>`<tr><td><span class="player-name">${esc(p.name)}</span>${p.loan?' <span class="badge badge-neutral">cedido</span>':''}</td><td>${roleTag(p)}</td><td>${p.age}</td><td><span class="rating">${p.skill}</span></td><td>${p.potential}</td><td>${p.contract} temp.</td><td>${money(p.value)}</td><td>${money(p.wage)}</td><td>${isHum||p.loan?'':`<button class="btn btn-sm btn-primary" onclick="openNegotiation(${p.id})">Negociar</button> <button class="btn btn-sm" onclick="openLoanIn(${p.id})" title="Pedirlo a préstamo hasta fin de temporada">Préstamo</button>`}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">No hay jugadores en esa posición.</div>'}`;
@@ -6282,7 +6335,7 @@ function clubSquadHTML(){
   const fc={};FOREIGN_CLUBS.filter(x=>x.country&&x.country!=='Europa').forEach(x=>{(fc[x.country]=fc[x.country]||[]).push(x);});
   const frows=Object.keys(fc).sort().map(k=>`<tr><td><strong>${esc(k)}</strong></td><td>${fc[k].sort((a,b)=>b.power-a.power).map(x=>`${esc(x.n)} <span class="rating">${x.power}</span>`).join(' · ')}</td></tr>`).join('');
   return `<div class="panel"><div class="section-row"><h3>Clubes</h3><span class="small text-muted">Plantel completo de cualquier club</span></div><div class="filters"><div class="filter-group"><label class="small text-muted" for="m-team">Club</label><select id="m-team" class="form-control" onchange="setUI('mTeam',this.value)">${opts}</select></div></div>${body}
-  <div class="divider"></div><details><summary><strong>Clubes del exterior (Libertadores y Sudamericana)</strong></summary><p class="small text-muted" style="margin-top:8px">Los clubes de otros países no tienen jugadores individuales: se juegan con un nivel de equipo (equivale a la media de su once). No se pueden fichar jugadores de ellos.</p><div class="table-wrap"><table class="ms-table"><thead><tr><th>País</th><th>Clubes y nivel</th></tr></thead><tbody>${frows}</tbody></table></div></details></div>`;
+  <div class="divider"></div><details><summary><strong>Clubes del exterior (Libertadores y Sudamericana)</strong></summary><p class="small text-muted" style="margin-top:8px">Cada club del exterior tiene su plantel de 20 jugadores, que podés ver y ofertar (elegilo en el selector de arriba). Sus partidos se juegan con el nivel del club; si te llevás a un crack, el club repone con un juvenil y mantiene su nivel.</p><div class="table-wrap"><table class="ms-table"><thead><tr><th>País</th><th>Clubes y nivel</th></tr></thead><tbody>${frows}</tbody></table></div></details></div>`;
 }
 function renderMarket(){
   const team=getUserTeam(),offers=G.offersIn||[];
@@ -9677,11 +9730,11 @@ function scHash(s){s=String(s);let h=2166136261;for(let i=0;i<s.length;i++){h^=s
 function aiOnSale(p){
   try{
     if(!p||!p.tId||p.tId===G.userTeamId||p.loan)return false;
-    const c=getTeam(p.tId);if(!c||c.foreign)return false;
-    const sq=teamPlayers(c.id);if(sq.length<22)return false;
+    const c=getTeam(p.tId);if(!c)return false;const fo=!!c.foreign;
+    const sq=teamPlayers(c.id);if(sq.length<(fo?18:22))return false;
     const rank=sq.slice().sort((a,b)=>b.skill-a.skill).findIndex(x=>x.id===p.id);
     if(p.pos==='ARQ'&&sq.filter(x=>x.pos==='ARQ').length<=2)return false;
-    const surplus=rank>=12||p.age>=32||(p.contract<=1&&rank>=9);
+    const surplus=fo?(rank>=11||p.age>=31||(p.contract<=1&&rank>=8)):(rank>=12||p.age>=32||(p.contract<=1&&rank>=9));
     if(!surplus)return false;
     return scHash(p.id+'|'+G.season+'|'+Math.floor((G.round||0)/3))<.25;
   }catch(e){return false;}
@@ -9702,7 +9755,7 @@ function scoutSearch(){
   const f=scoutFilters(),team=getUserTeam();
   let pool=[];
   if(f.src==='ALL'||f.src==='FREE')(G.market||[]).forEach(p=>pool.push(p));
-  if(f.src!=='FREE')G.players.forEach(p=>{if(p.tId&&p.tId!==team.id&&!p.loan){const c=getTeam(p.tId);if(c&&!c.foreign&&(f.src==='ALL'||f.src==='D'+c.division))pool.push(p);}});
+  if(f.src!=='FREE')G.players.forEach(p=>{if(p.tId&&p.tId!==team.id&&!p.loan){const c=getTeam(p.tId);if(c&&(c.foreign?(f.src==='ALL'||f.src==='FOR'):(f.src==='ALL'||f.src==='D'+c.division)))pool.push(p);}});
   pool=pool.filter(p=>(f.pos==='ALL'||p.pos===f.pos)&&p.skill>=f.min&&p.potential>=f.pot&&(!f.age||p.age<=f.age)&&(!f.val||p.value<=f.val)&&(!f.wage||p.wage<=f.wage));
   const seen=.25+.15*lvl;                       // 1★: ve el 40% · 5★: ve todo
   const keyS=[G.season,G.round,st.used,JSON.stringify(f)].join('|');
@@ -9719,7 +9772,7 @@ function scoutPanelHTML(){
   }
   const st=scoutState(),f=scoutFilters(),left=SC_PER_ROUND-st.used;
   const sel=(id,key,opts,cur)=>`<select id="${id}" class="form-control" onchange="setUI('${key}',this.value==='ALL'?'ALL':Number(this.value))">${opts.map(([v,l])=>`<option value="${v}" ${String(cur)===String(v)?'selected':''}>${l}</option>`).join('')}</select>`;
-  const srcSel=`<select id="sc-src" class="form-control" onchange="setUI('scSrc',this.value)">${[['ALL','Todos'],['FREE','Libres'],['D1','Primera División'],['D2','Primera B Nacional'],['D3','Primera B Metropolitana'],['D4','Primera C']].map(([v,l])=>`<option value="${v}" ${f.src===v?'selected':''}>${l}</option>`).join('')}</select>`;
+  const srcSel=`<select id="sc-src" class="form-control" onchange="setUI('scSrc',this.value)">${[['ALL','Todos'],['FREE','Libres'],['D1','Primera División'],['D2','Primera B Nacional'],['D3','Primera B Metropolitana'],['D4','Primera C'],['FOR','Clubes del exterior']].map(([v,l])=>`<option value="${v}" ${f.src===v?'selected':''}>${l}</option>`).join('')}</select>`;
   const stars='★'.repeat(lvl)+'☆'.repeat(5-lvl);
   const res=(st.res||[]).map(id=>{const m=(G.market||[]).find(x=>x.id===id);return m||(getPlayer(id)&&getPlayer(id).tId&&getPlayer(id).tId!==team.id?getPlayer(id):null);}).filter(Boolean);
   const rows=res.map(p=>{
@@ -9949,7 +10002,7 @@ const DIV_MONEY={1:.75,2:.4,3:.28,4:.2};
 const DIV_PRIZE_K={1:1,2:.75,3:.5,4:.3};
 const DIV_CHAMP_PRIZE={1:3500000,2:2625000,3:1750000,4:1050000};
 const DIV_OBJ_BONUS={1:1500000,2:1125000,3:750000,4:450000};
-function divLabel(d){return (DIV_INFO[d]||DIV_INFO[1]).name;}
+function divLabel(d){if(d===0)return 'Clubes del exterior';return (DIV_INFO[d]||DIV_INFO[1]).name;}
 function divShort(d){return (DIV_INFO[d]||DIV_INFO[1]).short;}
 
 // Clubes reales de la Primera C (escudos y camisetas originales; colores aproximados)
