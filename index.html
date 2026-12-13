@@ -7299,6 +7299,7 @@ function lvlBar(cur,max){return `<div class="progress" style="margin:8px 0"><spa
 // ---------------------------------------------------------------------------
 // Estadios ilustrados: 5 modelos base; las zonas magenta/cian se reemplazan por los colores del club al vuelo
 // ---------------------------------------------------------------------------
+const STAD_MONO={ind:['#d71920','#b5141a']};// estadios de un solo color
 const STAD_MODELS=['chica','popular','grande','bowl','europeo'],STAD_BASE={},STAD_CACHE={};
 const STAD_BLANK='data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
 function stadModelFor(team){
@@ -7314,7 +7315,9 @@ function stadModelFor(team){
 }
 function stadImg(team,cls){
   const m=stadModelFor(team);
-  return `<img class="stad-img ${cls||''}" alt="Estadio de ${esc(team.n)}" src="${STAD_BLANK}" data-m="${m}" data-c1="${esc(team.c1||'#25324a')}" data-c2="${esc(team.c2||'#e8edf5')}">`;
+  let c1=team.c1||'#25324a',c2=team.c2||'#e8edf5';
+  if(STAD_MONO[team.id]){c1=STAD_MONO[team.id][0];c2=STAD_MONO[team.id][1];}
+  return `<img class="stad-img ${cls||''}" alt="Estadio de ${esc(team.n)}" src="${STAD_BLANK}" data-m="${m}" data-c1="${esc(c1)}" data-c2="${esc(c2)}">`;
 }
 function stadRGB(c){const x=document.createElement('canvas').getContext('2d');x.fillStyle='#000';x.fillStyle=c;const v=x.fillStyle;if(v[0]==='#'&&v.length===7)return [parseInt(v.slice(1,3),16),parseInt(v.slice(3,5),16),parseInt(v.slice(5,7),16)];const m=v.match(/\d+/g)||[40,50,70];return [+m[0],+m[1],+m[2]];}
 function stadTint(img,c1,c2){
@@ -8770,6 +8773,7 @@ function animInit(){
     ball:{x:.5,y:.5,z:0},hold:null,poss:0,script:null,si:0,seg:null,segT:0,crowd:null,w:0,h:0,dpr:1,last:0,rows:lu,
     fit:{w:0,h:0}};
   try{ANIM.boards=anBoardsFor(home);}catch(e){}
+  try{const mono=STAD_MONO[home.id];ANIM.fans={h:mono?[mono[0],mono[1]]:[home.c1||'#c33',home.c2||'#fff'],a:[away.c1||'#36c',away.c2||'#fff']};}catch(e){}
   wrap.style.display='block';
   // si se activa a mitad del partido: reflejar expulsados y cambios ya ocurridos
   (BC.feed||[]).forEach(e=>{
@@ -9154,12 +9158,37 @@ function animDraw(){
   const c=A.ctx,W=A.w,H=A.h;if(!W)return;
   c.setTransform(A.dpr,0,0,A.dpr,0,0);
   c.clearRect(0,0,W,H);
-  const mx=W*.035,my=H*.045,pw=W-mx*2,ph=H-my*2;
+  const mx=W*.035,my=A.fans?H*.125:H*.045,pw=W-mx*2,ph=H-my*2;
   const X=x=>mx+x*pw,Y=y=>my+y*ph;
   // césped
   c.fillStyle='#1c6b3a';c.fillRect(0,0,W,H);
   const bands=12;
   for(let i=0;i<bands;i++){c.fillStyle=i%2?'rgba(255,255,255,.035)':'rgba(0,0,0,.05)';c.fillRect(mx+pw/bands*i,my,pw/bands+1,ph);}
+  // tribunas con hinchas (arriba y abajo de la cancha)
+  if(A.fans){
+    const bz=H*.04,now=performance.now(),cel=A.seg&&A.seg.k==='celebrate',amp=cel?H*.012:H*.0025,dr=Math.max(1.6,H*.0115),stp=dr*2.35;
+    const rs=(i,j)=>{const x=Math.sin(i*127.1+j*311.7+A.seedN)*43758.5453;return x-Math.floor(x);};
+    if(A.seedN===undefined)A.seedN=(A.rng?A.rng()*100:7);
+    [[0,my-bz-1,1],[H-my+bz+1,H,-1]].forEach(([y0,y1,dir],bi)=>{
+      const hgt=y1-y0;if(hgt<6)return;
+      const gr=c.createLinearGradient(0,y0,0,y1);
+      if(dir>0){gr.addColorStop(0,'#0c111c');gr.addColorStop(1,'#1d2740');}else{gr.addColorStop(0,'#1d2740');gr.addColorStop(1,'#0c111c');}
+      c.fillStyle=gr;c.fillRect(0,y0,W,hgt);
+      const rows=Math.max(2,Math.floor(hgt/stp));
+      for(let r=0;r<rows;r++){
+        const yy=dir>0?y1-(r+.7)*stp:y0+(r+.7)*stp,cols=Math.floor(W/stp);
+        for(let i=0;i<cols;i++){
+          const xx=(i+.5)*stp+(r%2?stp/2:0);if(xx>W-dr)continue;
+          const away=bi===0&&xx>W*.86&&r>=0;
+          const pal=away?A.fans.a:A.fans.h,q=rs(i,r+bi*9);
+          const col=q<.42?pal[0]:q<.7?pal[1]:q<.82?'#f1f1f1':q<.93?'#2b3249':'#d8b08c';
+          const bob=Math.abs(Math.sin(now/(cel?110:420)+i*.9+r*1.7))*(cel?amp:amp*.6);
+          c.fillStyle=col;c.beginPath();c.arc(xx,yy-bob,dr,0,6.2832);c.fill();
+          c.fillStyle='rgba(0,0,0,.28)';c.beginPath();c.arc(xx,yy-bob+dr*.55,dr*.95,0,3.1416);c.fill();
+        }
+      }
+    });
+  }
   // arcos (redes)
   const gh=ph*.108,gd=mx*.7;
   c.fillStyle='rgba(255,255,255,.14)';
@@ -9178,9 +9207,9 @@ function animDraw(){
   [[X(.5),Y(.5)],[mx+pw*11/105,Y(.5)],[mx+pw-pw*11/105,Y(.5)]].forEach(([x,y])=>{c.beginPath();c.arc(x,y,Math.max(1.2,W/380),0,Math.PI*2);c.fill();});
   // vallas publicitarias del local en los margenes de la cancha
   if(A.boards&&my>7){
-    const bh=my*.78,fs=Math.max(6,Math.min(11,bh*.62));
+    const bz=A.fans?H*.04:my,bh=bz*.86,fs=Math.max(6,Math.min(11,bh*.62));
     c.font='900 '+fs+'px Inter,Arial Black,Arial,sans-serif';c.textAlign='center';c.textBaseline='middle';
-    [[A.boards.t,(my-bh)/2],[A.boards.b,H-my+(my-bh)/2]].forEach(([arr,y])=>{
+    [[A.boards.t,A.fans?my-bz-1+(bz-bh)/2:(my-bh)/2],[A.boards.b,A.fans?H-my+1+(bz-bh)/2:H-my+(my-bh)/2]].forEach(([arr,y])=>{
       const n=arr.length,w=pw/n;
       arr.forEach((v,i)=>{
         const x=mx+i*w;c.fillStyle=v.c||'#23324d';c.fillRect(x+1,y,w-2,bh);
