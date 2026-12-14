@@ -2770,12 +2770,14 @@ function setupCup(){
   G.cup={season:G.season,stage:0,alive:[...first,...part],rounds:[],userOut:false,userStage:null,champion:null,pending:[],byes:[]};
   drawCupStage();
 }
+// En una liga online el calendario de copas es del mundo (igual para todos los managers), no depende de la categoria de cada uno
+function schedDiv(){return G.multi?2:(getUserTeam().division||1);}
 function cupDueThisRound(round){
   const c=G.cup;if(!c||c.champion)return false;
-  const sched=CUP_SCHEDULE[getUserTeam().division]||CUP_SCHEDULE[1];
+  const sched=CUP_SCHEDULE[schedDiv()]||CUP_SCHEDULE[1];
   return sched[c.stage]===round;
 }
-function cupRoundOf(stage){return (CUP_SCHEDULE[getUserTeam().division]||CUP_SCHEDULE[1])[stage];}
+function cupRoundOf(stage){return (CUP_SCHEDULE[schedDiv()]||CUP_SCHEDULE[1])[stage];}
 function userCupMatch(){
   const c=G.cup;if(!c||c.champion||c.userOut)return null;
   return c.pending.find(m=>m.home===G.userTeamId||m.away===G.userTeamId)||null;
@@ -2830,10 +2832,10 @@ function setupIntl(){
 }
 function intlDueThisRound(round){
   const it=G.intl;if(!it||it.done)return false;
-  const sched=INTL_SCHEDULE[getUserTeam().division]||INTL_SCHEDULE[1];
+  const sched=INTL_SCHEDULE[schedDiv()]||INTL_SCHEDULE[1];
   return sched[it.stage]===round;
 }
-function intlRoundOf(stage){return (INTL_SCHEDULE[getUserTeam().division]||INTL_SCHEDULE[1])[stage];}
+function intlRoundOf(stage){return (INTL_SCHEDULE[schedDiv()]||INTL_SCHEDULE[1])[stage];}
 function playIntlStage(silent){
   const it=G.intl,comp=INTL_COMP[it.comp],stage=it.stage,oppId=it.opps[stage],user=G.userTeamId;
   const r=playMatch(user,oppId,{kind:'intl',detailed:!silent,neutral:true,knockout:true});
@@ -3985,7 +3987,7 @@ const SUD_SCHEDULE={1:[3,6,8,10,12,14,18,22,25,28,31,34,36,38,39],2:[3,6,8,11,13
 const LIB_KO_NAMES=['Octavos de final','Cuartos de final','Semifinales','Final'];
 const LIB_SCHEDULE={1:[3,5,7,10,12,14,18,22,25,28,31,34,37],2:[3,6,8,11,13,16,18,21,23,26,28,31,33]};
 const GROUP_MD=[[[0,1],[2,3]],[[0,2],[3,1]],[[0,3],[1,2]],[[1,0],[3,2]],[[2,0],[1,3]],[[3,0],[2,1]]];
-function libSched(){const S=CK==='sud'?SUD_SCHEDULE:LIB_SCHEDULE;return S[getUserTeam().division]||S[1];}
+function libSched(){const S=CK==='sud'?SUD_SCHEDULE:LIB_SCHEDULE;return S[schedDiv()]||S[1];}
 function libDueThisRound(round){const L=G[CK];return !!L&&L.phase<L.phases.length&&libSched()[L.phase]===round;}
 function libRoundOf(i){return libSched()[i];}
 function groupOrder(g){
