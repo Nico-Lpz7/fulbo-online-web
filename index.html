@@ -5592,12 +5592,12 @@ function ligaCalendarHTML(){
 // Cantera: juveniles propios que se desarrollan aparte y se suben al plantel a elección
 // ---------------------------------------------------------------------------
 function academyCap(){return 4+(G.fac.youth||1);}
-function academyList(){if(!Array.isArray(G.academy))G.academy=[];return G.academy;}
+function academyList(){if(!Array.isArray(G.academy))G.academy=[];G.academy.forEach(p=>{if(p&&p.skill!=null){p.skill=Math.round(p.skill);p.potential=Math.min(99,Math.max(p.skill,Math.round(p.potential||p.skill)));}});return G.academy;}
 function newYouth(){
   const L=youthLvl();
   const pos=wpick(POSITIONS,g=>g.count).key;
-  const skill=rand(40,50)+L*2+(Math.random()<.12?6:0);
-  const p=newPlayer(G.nextPlayerId++,G.userTeamId,0,pos,{age:rand(15,18),skill,potential:clamp(skill+rand(14,28)+L,skill,94),contract:3,wage:rand(2500,5000),roster:[]});
+  const skill=Math.round(rand(40,50)+L*2+(Math.random()<.12?6:0));
+  const p=newPlayer(G.nextPlayerId++,G.userTeamId,0,pos,{age:rand(15,18),skill,potential:Math.round(clamp(skill+rand(14,28)+L,skill,94)),contract:3,wage:rand(2500,5000),roster:[]});
   p.yth=true;return p;
 }
 function seedAcademy(){
@@ -11171,7 +11171,7 @@ if(typeof renderAcademy==='function'){
         if(pc){
           if(y<1)pc.textContent='?';
           else if(y>=5)pc.textContent=p.potential;
-          else{const sh=w>=4?(id%5)-2:0;pc.textContent=Math.max(p.skill,p.potential-w+sh)+'–'+Math.min(99,p.potential+w+sh);}
+          else{const sh=w>=4?(id%5)-2:0;pc.textContent=Math.round(Math.max(p.skill,p.potential-w+sh))+'–'+Math.round(Math.min(99,p.potential+w+sh));}
         }
         const cr=tr.querySelector('td[data-l="Crece"]');if(cr&&y<2)cr.innerHTML='<span class="small text-muted">—</span>';
         if(y<3){const bd=tr.querySelector('.badge-good[title^="Mayor potencial"]');if(bd)bd.remove();}
