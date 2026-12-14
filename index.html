@@ -2864,9 +2864,13 @@ function settleFinances(userMatch){
   if(G.sponsor.active){G.sponsor.active.weeksLeft--;if(G.sponsor.active.weeksLeft<=0){const brand=G.sponsor.active.brand;G.sponsor.active=null;G.sponsor.offers=createSponsorOffers();logEvent('Finalizó el patrocinio',`El contrato con ${brand} llegó a su fecha de vencimiento.`);}}
   const wages=payrollOf(team.id);
   const tv=DIV_TV[team.division]||90000;
-  const net=tickets+boards+sponsor+tv+roundIncome.cup+roundIncome.prizes-wages;team.budget+=net;
+  ensureBiz();
+  const merch=isHome?bizIncome('shop'):0,socios=bizIncome('socios');let sres=0;
+  try{if(userMatch&&typeof userMatch.hg==='number'&&typeof userMatch.ag==='number'){const mine=isHome?userMatch.hg-userMatch.ag:userMatch.ag-userMatch.hg;sres=mine>0?1:mine<0?-1:0;G.biz.mood=Math.max(.6,Math.min(1.4,G.biz.mood+(mine>0?.03:mine<0?-.03:0)));}}catch(e){}
+  try{sociosTick(sres);}catch(e){}
+  const net=tickets+boards+sponsor+tv+merch+socios+roundIncome.cup+roundIncome.prizes-wages;team.budget+=net;
   const mi=G.midInc||{cup:0,prizes:0};G.midInc=null;
-  G.lastFinance={tickets,boards,sponsor,tv,wages,cup:roundIncome.cup+mi.cup,prizes:roundIncome.prizes+mi.prizes,net:net+mi.cup+mi.prizes};
+  G.lastFinance={tickets,boards,sponsor,tv,merch,socios,wages,cup:roundIncome.cup+mi.cup,prizes:roundIncome.prizes+mi.prizes,net:net+mi.cup+mi.prizes};
 }
 
 // --- Avance de fecha -------------------------------------------------------
@@ -3246,7 +3250,11 @@ function evaluateOffer(p,amount){
 }
 function signShirtSponsor(id){if(G.sponsor.active){toast('Ya tenés un patrocinador de camiseta vigente.');return;}const i=G.sponsor.offers.findIndex(o=>o.id===Number(id));if(i<0)return;const offer=G.sponsor.offers[i];G.sponsor.active={brand:offer.brand,color:offer.color,payPerMatch:offer.payPerMatch,weeksTotal:offer.weeksTotal,weeksLeft:offer.weeksTotal};getUserTeam().budget+=offer.bonus;G.sponsor.offers.splice(i,1);logEvent('Nuevo patrocinador',`${offer.brand} firmó por ${offer.weeksTotal} fechas y pagó una prima de ${money(offer.bonus)}.`);saveGame(false);renderAll();toast('Contrato firmado con '+offer.brand+'.');}
 function signBoard(id){const i=G.vallas.offers.findIndex(o=>o.id===Number(id));if(i<0)return;const offer=G.vallas.offers[i];const used=G.vallas.active.reduce((sum,v)=>sum+v.slotsReq,0);if(used+offer.slotsReq>G.vallas.slotsTotal){toast('No hay suficientes espacios LED libres.');return;}G.vallas.active.push({...offer,matchesLeft:offer.matchesTotal});G.vallas.offers.splice(i,1);logEvent('Contrato de vallas LED',`${offer.brand} contrató ${offer.slotsReq} espacio(s) publicitario(s).`);saveGame(false);renderAll();toast('Contrato LED firmado: '+offer.brand+'.');}
-function upgradeFacility(key){const f=FACILITIES[key];if(!f)return;const level=G.fac[key]||1;if(level>=5){toast('La instalación ya llegó al nivel máximo.');return;}const cost=f.base+((level-1)*f.step);if(getUserTeam().budget<cost){toast('No alcanza el presupuesto para esta mejora.');return;}getUserTeam().budget-=cost;G.fac[key]=level+1;logEvent('Instalación mejorada',`${f.name}: nivel ${G.fac[key]}. Inversión de ${money(cost)}.`);saveGame(false);renderAll();toast(f.name+' mejorado al nivel '+G.fac[key]+'.');}
+const COST_MULT={1:1,2:.8,3:.65,4:.5};
+function costMult(){try{return COST_MULT[(getUserTeam()||{}).division]||1;}catch(e){return 1;}}
+function facCost(f,l){return Math.round((f.base+(l-1)*f.step)*costMult()/1000)*1000;}
+function stadCost(k,c){const b=STAD_COST[k][c];return b==null?b:Math.round(b*costMult()/1000)*1000;}
+function upgradeFacility(key){const f=FACILITIES[key];if(!f)return;const level=G.fac[key]||1;if(level>=5){toast('La instalación ya llegó al nivel máximo.');return;}const cost=facCost(f,level);if(getUserTeam().budget<cost){toast('No alcanza el presupuesto para esta mejora.');return;}getUserTeam().budget-=cost;G.fac[key]=level+1;logEvent('Instalación mejorada',`${f.name}: nivel ${G.fac[key]}. Inversión de ${money(cost)}.`);saveGame(false);renderAll();toast(f.name+' mejorado al nivel '+G.fac[key]+'.');}
 
 // --- Carrera, guardado y migración ------------------------------------------------
 function newCareer(){const sel=document.getElementById('club-selector');const teamId=sel?sel.value:'ind';const chosen=ALL_CLUBS.find(t=>t.id===teamId)||ALL_CLUBS[0];openModal('¿Empezar una nueva carrera?','Se reiniciarán los resultados, fichajes y finanzas de la partida actual. El equipo elegido será <strong>'+esc(chosen.n)+'</strong> (<strong>'+(chosen.division===1?'Primera División':'Primera Nacional · Zona '+chosen.zone)+'</strong>).',[{label:'Cancelar',action:closeModal},{label:'Nueva partida',primary:true,action:()=>{closeModal();clearSaves();initGame(teamId);}}]);}
@@ -4607,7 +4615,7 @@ renderAll=function(){_renderAllJobs();const el=document.getElementById('view-ove
 // Modo multi-humano (liga online): varios managers sobre el mismo mundo.
 // G guarda el contexto privado del humano "actual"; los demas viven en G.hctx[teamId].
 // ---------------------------------------------------------------------------
-const HKEYS=['fac','stadium','sponsor','apparel','vallas','training','setPieces','lineup','academy','works','staff','offersIn','inbox','inboxId','alerts','alertSeen','lastFinance','board','rep','lastUserMatch','trainLog','lastTrain','lastTrainX','messages','cal','fired','unemployed','jobOffers','midInc','seasonOffers'];
+const HKEYS=['fac','biz','stadium','sponsor','apparel','vallas','training','setPieces','lineup','academy','works','staff','offersIn','inbox','inboxId','alerts','alertSeen','lastFinance','board','rep','lastUserMatch','trainLog','lastTrain','lastTrainX','messages','cal','fired','unemployed','jobOffers','midInc','seasonOffers'];
 function humanIds(){const ids=Object.keys(G.hctx||{});if(G.userTeamId!==G.placeholder)ids.unshift(G.userTeamId);return ids.filter(i=>i!==G.placeholder);}
 // Liga online: el club actual (de Primera, sin manager) es el ancla del mundo; todos los humanos viven en G.hctx
 function setupMulti(){G.multi=true;G.placeholder=G.userTeamId;G.unemployed=true;G.pre=null;G.hctx=G.hctx||{};G.fired=false;}
@@ -5069,7 +5077,7 @@ function actionList(teamId,pl,on){
 
 // Cualquier otra decision "inmediata" del juego (instalaciones, patrocinios, staff, juveniles...) se repite en el servidor
 // con la misma funcion del juego, dentro del contexto del manager. Solo funciones de esta lista y argumentos simples.
-const CALL_WHITELIST=['upgradeFacility','upgradeStadium','signShirtSponsor','signBoard','signBoardAt','signApparel','cancelApparel','startLearn','startSp','staffRenew','staffHire','staffFire','promoteYouth','doReleaseYouth','treatPlayer','setTrainFocus','setTrainIntensity','setIndivPlan','autoSetPieces'];
+const CALL_WHITELIST=['upgradeFacility','upgradeStadium','signShirtSponsor','signBoard','signBoardAt','signApparel','cancelApparel','startLearn','startSp','staffRenew','staffHire','staffFire','promoteYouth','doReleaseYouth','upgradeBiz','treatPlayer','setTrainFocus','setTrainIntensity','setIndivPlan','autoSetPieces'];
 function actionCall(teamId,pl){
   const fn=String(pl.fn||'');
   if(!CALL_WHITELIST.includes(fn))return {ok:false,why:'Acción no permitida: '+fn};
@@ -5637,7 +5645,7 @@ function doReleaseYouth(id){const p=academyList().find(x=>x.id===id);if(!p)retur
 function renderAcademy(){
   const el=document.getElementById('view-academy');if(!el||!G)return;
   const t=getUserTeam(),L=G.fac.youth||1,list=academyList().slice().sort((a,b)=>b.potential-a.potential||b.skill-a.skill);
-  const f=FACILITIES.youth,cost=f.base+(L-1)*f.step,full=teamPlayers(t.id).length>=MAX_SQUAD;
+  const f=FACILITIES.youth,cost=facCost(f,L),full=teamPlayers(t.id).length>=MAX_SQUAD;
   const star=list.length?list[0].id:null;
   const row=p=>{const g=growthLabel(p);
     return `<tr><td class="ac-name"><span class="player-name">${esc(p.name)}</span>${p.id===star&&list.length>1?' <span class="badge badge-good" title="Mayor potencial de la cantera">★ Promesa</span>':''}</td><td data-l="Pos.">${roleTag(p)}</td><td data-l="Edad">${p.age}</td><td data-l="Nivel"><span class="rating">${p.skill}</span></td><td data-l="Pot.">${p.potential}</td><td data-l="Crece"><span class="badge ${g.c}">${p.age>=20?'Última chance':g.t}</span></td><td class="ac-act"><button class="btn btn-sm btn-primary" onclick="promoteYouth(${p.id})" ${full?'disabled title="Plantel completo"':''}>Subir</button> <button class="btn btn-sm" onclick="releaseYouth(${p.id})">Liberar</button></td></tr>`;};
@@ -6290,7 +6298,7 @@ function renderOverview(){
   document.getElementById('view-overview').innerHTML=`<div class="hero"><div class="hero-content"><div class="eyebrow">Tu carrera · Temporada ${G.season}</div><h2>${esc(t.n)}</h2><p>Vas <strong>${pos}º</strong> con ${t.points} puntos · Fuerza del once <strong>${Math.round(rt.ovr)}/100</strong> · Confianza de la dirigencia <strong>${conf}/100</strong></p><div class="hero-actions"><button class="btn btn-primary" onclick="advanceRound()">${heroBtn}</button><button class="btn" onclick="switchView('squad')">Armar el equipo →</button></div></div>${crest(t,'hero')}</div>
  <div class="grid grid-4" style="margin-bottom:14px">${statCard('Posición en liga',`#${pos}`,'🏆',isL?`Zona ${t.pz||'A'} · ${t.points} pts · anual #${apos}`:`${t.points} puntos acumulados`)}${statCard('Fuerza del once',`${Math.round(rt.ovr)}/100`,'⚡',`Ataque ${Math.round(rt.att)} · Defensa ${Math.round(rt.def)}`)}${statCard('Presupuesto',compactMoney(t.budget),'＄',t.budget<0?'Balance en rojo':'Caja disponible')}${statCard('Partidos jugados',`${playedTot}/${roundsTot}`,'📅',`${t.wins} victorias · ${t.draws} empates · plantel ${myRoster.length} (media ${avg})`)}</div>
  <div class="grid grid-2">${G.pre?preseasonPanelHTML():''}<div class="panel"${G.pre?' style="display:none"':''}><div class="section-row"><h3>Próximo partido</h3><span class="badge badge-neutral">${isL?esc(ligaRoundLabel(Math.min(G.round,rounds))):'Fecha '+Math.min(G.round,rounds)}</span></div>${midweekPending(G.round)?'<div class="small text-muted" style="margin-bottom:6px">Primero, el partido de mitad de semana:</div>'+extrasHTML+'<div class="small text-muted" style="margin:10px 0 6px">Después, la liga:</div>':''}${promoActive()?promoNextHTML():next?fixtureCard(next):`<div class="empty">${G.seasonFinished?'Temporada finalizada.':isL&&ligaTournamentOf(G.round)&&ligaTournamentOf(G.round).phase==='po'?'Tu equipo no juega esta instancia.':'Tu equipo queda libre en esta fecha.'}</div>`}${midweekPending(G.round)?'':extrasHTML}${promoActive()?'':analystBtnHTML()}<div class="divider"></div><div class="section-row"><h3>Últimos resultados</h3><button class="btn btn-ghost btn-sm" onclick="switchView('calendar')">Calendario →</button></div>${recent.length?`<div class="fixture-list">${recent.slice(0,3).map(fixtureCard).join('')}</div>`:`<div class="empty">Todavía no hay resultados. Jugá la primera fecha para comenzar.</div>`}</div>
- <div class="panel"><div class="section-row"><h3>Tabla de posiciones</h3><button class="btn btn-ghost btn-sm" onclick="switchView('calendar')">Ver completa →</button></div>${standingsTable(6)}<div class="divider"></div><div class="section-row"><h3>Balance de la última fecha</h3><button class="btn btn-ghost btn-sm" onclick="switchView('finances')">Finanzas →</button></div><div class="grid grid-2">${statCard('Ingresos',compactMoney(G.lastFinance.tickets+G.lastFinance.boards+G.lastFinance.sponsor+(G.lastFinance.tv||0)+(G.lastFinance.cup||0)+(G.lastFinance.prizes||0)),'↗','Entradas, TV, contratos y copas')}${statCard('Sueldos',compactMoney(-G.lastFinance.wages),'↘','Masa salarial')}</div><p class="small text-muted">${G.lastFinance.net>=0?'Balance positivo':'Balance negativo'}: <strong class="${G.lastFinance.net>=0?'positive':'negative'}">${money(G.lastFinance.net)}</strong></p></div></div>
+ <div class="panel"><div class="section-row"><h3>Tabla de posiciones</h3><button class="btn btn-ghost btn-sm" onclick="switchView('calendar')">Ver completa →</button></div>${standingsTable(6)}<div class="divider"></div><div class="section-row"><h3>Balance de la última fecha</h3><button class="btn btn-ghost btn-sm" onclick="switchView('finances')">Finanzas →</button></div><div class="grid grid-2">${statCard('Ingresos',compactMoney(G.lastFinance.tickets+G.lastFinance.boards+G.lastFinance.sponsor+(G.lastFinance.tv||0)+(G.lastFinance.merch||0)+(G.lastFinance.socios||0)+(G.lastFinance.cup||0)+(G.lastFinance.prizes||0)),'↗','Entradas, TV, contratos y copas')}${statCard('Sueldos',compactMoney(-G.lastFinance.wages),'↘','Masa salarial')}</div><p class="small text-muted">${G.lastFinance.net>=0?'Balance positivo':'Balance negativo'}: <strong class="${G.lastFinance.net>=0?'positive':'negative'}">${money(G.lastFinance.net)}</strong></p></div></div>
  <div class="grid grid-2" style="margin-top:14px"><div class="panel"><div class="section-row"><h3>Dirigencia</h3><span class="badge ${conf>=55?'badge-good':conf>=30?'badge-avg':'badge-poor'}">Confianza ${boardLabel(conf)}</span></div><p class="board-goal"><span class="small text-muted">OBJETIVO DE LA TEMPORADA</span><br><strong>${esc(b.objective.text)}</strong></p><div class="section-row small"><span class="text-muted">Confianza de la dirigencia</span><strong>${conf}/100</strong></div><div class="progress"><span class="${conf<30?'bar-bad':''}" style="width:${conf}%"></span></div><p class="small text-muted" style="margin-top:10px">Posición actual: <strong>${apos}º</strong>${isL?' en la tabla anual':''} · Objetivo: terminar ${b.objective.target===1?'1º':'hasta el '+b.objective.target+'º'}. ${conf<30?'<span class="negative">Cuidado: si la confianza llega a cero te pueden despedir.</span>':'Cumplir el objetivo da un bonus y más confianza.'}</p></div>
  <div class="panel"><div class="section-row"><h3>Parte médico y plantel</h3><button class="btn btn-ghost btn-sm" onclick="switchView('squad')">Plantel →</button></div>${out.length?out.map(p=>`<div class="log-item"><strong>${esc(p.name)}</strong> ${roleTag(p)} <span class="badge ${statusOf(p).cls}">${statusOf(p).label}</span></div>`).join(''):'<div class="empty">Sin lesionados ni suspendidos. Plantel completo.</div>'}</div></div>
  <div class="grid grid-2" style="margin-top:14px"><div class="panel"><div class="section-row"><h3>Instalaciones</h3><button class="btn btn-ghost btn-sm" onclick="goFacilities()">Mejorar →</button></div>${Object.keys(FACILITIES).map(k=>`<div style="margin:10px 0"><div class="section-row"><span class="small">${FACILITIES[k].name}</span><strong class="level">Nivel ${G.fac[k]}/5</strong></div><div class="progress"><span style="width:${G.fac[k]*20}%"></span></div></div>`).join('')}</div><div class="panel"><div class="section-row"><h3>Actividad del club</h3><span class="badge badge-neutral">Novedades</span></div>${G.messages.slice(0,5).map(m=>`<div class="log-item"><strong>${esc(m.title)}</strong><span>${esc(m.detail)}</span></div>`).join('')||'<div class="empty">Todavía no hay novedades.</div>'}</div></div>`;
@@ -6483,8 +6491,8 @@ function renderStats(){
 }
 
 function sponsorStatus(){const s=G.sponsor.active;return s?`<div class="offer-card"><div><strong>👕 ${esc(s.brand)}</strong><p>${money(s.payPerMatch)} por fecha · ${s.weeksLeft} fechas restantes</p></div><span class="badge badge-good">Contrato vigente</span></div>`:`<div class="empty">No tenés un patrocinador principal. Elegí una propuesta para cobrar una prima de firma y un ingreso por fecha.</div>`;}
-function renderFinances(){const team=getUserTeam(),used=G.vallas.active.reduce((sum,v)=>sum+v.slotsReq,0),lf=G.lastFinance;const offers=G.sponsor.offers.map(o=>`<div class="offer-card"><div><strong>${esc(o.brand)}</strong><p>${money(o.payPerMatch)} por partido · ${o.weeksTotal} fechas · Prima ${money(o.bonus)}</p></div><div class="offer-actions"><button class="btn btn-sm btn-primary" onclick="signShirtSponsor(${o.id})" ${G.sponsor.active?'disabled':''}>Firmar</button></div></div>`).join('');const boardOffers=G.vallas.offers.map(o=>`<div class="offer-card"><div><strong>${esc(o.brand)}</strong><p>${o.slotsReq} espacio(s) · ${money(o.payPerMatch)} por partido local · ${o.matchesTotal} partidos</p></div><div class="offer-actions"><button class="btn btn-sm btn-primary" onclick="signBoard(${o.id})" ${used+o.slotsReq>G.vallas.slotsTotal?'disabled':''}>Contratar</button></div></div>`).join('');document.getElementById('view-finances').innerHTML=`<div class="page-head"><div><div class="eyebrow">Administración</div><h2>Finanzas del club</h2><p>Controlá los ingresos, la masa salarial y los acuerdos comerciales.</p></div></div><div class="grid grid-4" style="margin-bottom:14px">${statCard('Presupuesto',compactMoney(team.budget),'＄',money(team.budget))}${statCard('Entradas última fecha',compactMoney(lf.tickets),'🎟','Solo partidos de local')}${statCard('Patrocinios última fecha',compactMoney(lf.sponsor+lf.boards),'↗','Camiseta + vallas')}${statCard('Sueldos última fecha',compactMoney(lf.wages),'↘','Coste de tu plantel')}</div><div class="panel"><div class="section-row"><h3>Balance de la última fecha</h3><span class="badge ${lf.net>=0?'badge-good':'badge-poor'}">Neto: ${money(lf.net)}</span></div><div class="table-wrap"><table><tbody><tr><td>Recaudación por entradas</td><td class="money">+ ${money(lf.tickets)}</td></tr><tr><td>Vallas y pantalla del estadio</td><td class="money">+ ${money(lf.boards)}</td></tr><tr><td>Patrocinador de camiseta</td><td class="money">+ ${money(lf.sponsor)}</td></tr><tr><td>Derechos de televisión (liga)</td><td class="money">+ ${money(lf.tv||0)}</td></tr><tr><td>Ingresos por partidos de copa</td><td class="money">+ ${money(lf.cup||0)}</td></tr><tr><td>Premios de copa</td><td class="money">+ ${money(lf.prizes||0)}</td></tr><tr><td>Sueldos del plantel</td><td class="negative">− ${money(lf.wages)}</td></tr><tr><td><strong>Balance neto</strong></td><td class="${lf.net>=0?'positive':'negative'}"><strong>${money(lf.net)}</strong></td></tr></tbody></table></div><p class="small text-muted">El ingreso por entradas y vallas (que se gestionan en Estadio) se genera cuando jugás de local. El patrocinador principal y los sueldos se mueven en cada fecha. Los partidos de copa suman recaudación y premios.</p></div><div class="grid" style="margin-top:14px"><div class="panel"><div class="section-row"><h3>Patrocinador de camiseta</h3><span class="badge ${G.sponsor.active?'badge-good':'badge-avg'}">${G.sponsor.active?'Contrato vigente':'Sin sponsor'}</span></div>${sponsorStatus()}<h4 style="margin-top:16px;color:var(--gold)">Propuestas comerciales</h4>${offers||'<div class="empty">No hay ofertas pendientes. Se renovarán al vencer el contrato activo.</div>'}</div></div>`;}
-function renderClub(){const team=getUserTeam();const facCards=Object.keys(FACILITIES).map(k=>{const f=FACILITIES[k],level=G.fac[k]||1,cost=f.base+(level-1)*f.step;return `<div class="facility"><div class="facility-top"><h4>${f.name}</h4><span class="level">Nivel ${level}/5</span></div><p>${f.desc}</p><div class="progress" style="margin-bottom:12px"><span style="width:${level*20}%"></span></div><div class="section-row"><span class="small text-muted">${level>=5?'Nivel máximo':`Próxima mejora: ${money(cost)}`}</span>${k==='stadium'?`<button class="btn btn-sm btn-primary" onclick="switchView('stadium')">Ver estadio</button>`:`<button class="btn btn-sm btn-primary" onclick="upgradeFacility('${k}')" ${level>=5||team.budget<cost?'disabled':''}>${level>=5?'Completo':'Mejorar'}</button>`}</div></div>`;}).join('');const selectOptions=`<optgroup label="Primera División">${ALL_CLUBS.filter(t=>t.division===1).map(t=>`<option value="${t.id}" ${t.id===G.userTeamId?'selected':''}>${esc(t.n)}</option>`).join('')}</optgroup><optgroup label="Primera Nacional · Zona A">${ALL_CLUBS.filter(t=>t.division===2&&t.zone==='A').map(t=>`<option value="${t.id}" ${t.id===G.userTeamId?'selected':''}>${esc(t.n)}</option>`).join('')}</optgroup><optgroup label="Primera Nacional · Zona B">${ALL_CLUBS.filter(t=>t.division===2&&t.zone==='B').map(t=>`<option value="${t.id}" ${t.id===G.userTeamId?'selected':''}>${esc(t.n)}</option>`).join('')}</optgroup>`;document.getElementById('view-club').innerHTML=`<div class="page-head"><div><div class="eyebrow">Gestión institucional</div><h2>El club</h2><p>${competitionLabel()} · Invertí en la infraestructura para mejorar la recaudación y el desarrollo deportivo.</p></div><span class="badge badge-neutral">${esc(team.city)}</span></div><div class="hero"><div class="hero-content"><div class="eyebrow">Institución deportiva</div><h2>${esc(team.n)}</h2><p>Fuerza estimada del equipo: <strong>${Math.round(teamStrength(team.id))}/100</strong><br>Confianza de la dirigencia: <strong>${Math.round(G.board.conf)}/100</strong></p><div class="hero-actions"><button class="btn btn-primary" onclick="switchView('finances')">Administrar ingresos</button><button class="btn" onclick="switchView('market')">Reforzar plantel</button></div></div>${crest(team,'hero')}</div><div style="margin-bottom:14px">${trophyBarHTML(team,true)}</div><div class="panel"><div class="section-row"><h3>Instalaciones del club</h3><span class="small text-muted">Mejoras hasta nivel 5</span></div><div class="grid grid-2">${facCards}</div><p class="small text-muted" style="margin-top:12px">Al terminar cada temporada tus jugadores progresan (o declinan) según su edad: el centro de entrenamiento mejora esa evolución y las inferiores suben más juveniles y de mayor potencial.</p></div><div class="panel" style="margin-top:14px"><div class="section-row"><h3>Empezar otra carrera</h3><span class="badge badge-avg">Reinicia la partida</span></div><p class="text-muted">Podés elegir otro club de la liga. Se perderán los resultados y el progreso de la partida actual guardada.</p><div class="filter-row"><label for="club-selector" class="small text-muted">Club</label><select class="form-control" id="club-selector">${selectOptions}</select><button class="btn btn-danger" onclick="newCareer()">Nueva carrera</button></div></div>`;}
+function renderFinances(){const team=getUserTeam(),used=G.vallas.active.reduce((sum,v)=>sum+v.slotsReq,0),lf=G.lastFinance;const offers=G.sponsor.offers.map(o=>`<div class="offer-card"><div><strong>${esc(o.brand)}</strong><p>${money(o.payPerMatch)} por partido · ${o.weeksTotal} fechas · Prima ${money(o.bonus)}</p></div><div class="offer-actions"><button class="btn btn-sm btn-primary" onclick="signShirtSponsor(${o.id})" ${G.sponsor.active?'disabled':''}>Firmar</button></div></div>`).join('');const boardOffers=G.vallas.offers.map(o=>`<div class="offer-card"><div><strong>${esc(o.brand)}</strong><p>${o.slotsReq} espacio(s) · ${money(o.payPerMatch)} por partido local · ${o.matchesTotal} partidos</p></div><div class="offer-actions"><button class="btn btn-sm btn-primary" onclick="signBoard(${o.id})" ${used+o.slotsReq>G.vallas.slotsTotal?'disabled':''}>Contratar</button></div></div>`).join('');document.getElementById('view-finances').innerHTML=`<div class="page-head"><div><div class="eyebrow">Administración</div><h2>Finanzas del club</h2><p>Controlá los ingresos, la masa salarial y los acuerdos comerciales.</p></div></div><div class="grid grid-4" style="margin-bottom:14px">${statCard('Presupuesto',compactMoney(team.budget),'＄',money(team.budget))}${statCard('Entradas última fecha',compactMoney(lf.tickets),'🎟','Solo partidos de local')}${statCard('Patrocinios última fecha',compactMoney(lf.sponsor+lf.boards+(lf.merch||0)+(lf.socios||0)),'↗','Camiseta, vallas, tienda y socios')}${statCard('Sueldos última fecha',compactMoney(lf.wages),'↘','Coste de tu plantel')}</div><div class="panel"><div class="section-row"><h3>Balance de la última fecha</h3><span class="badge ${lf.net>=0?'badge-good':'badge-poor'}">Neto: ${money(lf.net)}</span></div><div class="table-wrap"><table><tbody><tr><td>Recaudación por entradas</td><td class="money">+ ${money(lf.tickets)}</td></tr><tr><td>Vallas y pantalla del estadio</td><td class="money">+ ${money(lf.boards)}</td></tr><tr><td>Patrocinador de camiseta</td><td class="money">+ ${money(lf.sponsor)}</td></tr><tr><td>Derechos de televisión (liga)</td><td class="money">+ ${money(lf.tv||0)}</td></tr><tr><td>Tienda oficial</td><td class="money">+ ${money(lf.merch||0)}</td></tr><tr><td>Cuotas de socios</td><td class="money">+ ${money(lf.socios||0)}</td></tr><tr><td>Ingresos por partidos de copa</td><td class="money">+ ${money(lf.cup||0)}</td></tr><tr><td>Premios de copa</td><td class="money">+ ${money(lf.prizes||0)}</td></tr><tr><td>Sueldos del plantel</td><td class="negative">− ${money(lf.wages)}</td></tr><tr><td><strong>Balance neto</strong></td><td class="${lf.net>=0?'positive':'negative'}"><strong>${money(lf.net)}</strong></td></tr></tbody></table></div><p class="small text-muted">El ingreso por entradas y vallas (que se gestionan en Estadio) se genera cuando jugás de local. El patrocinador principal y los sueldos se mueven en cada fecha. Los partidos de copa suman recaudación y premios.</p></div><div class="grid" style="margin-top:14px"><div class="panel"><div class="section-row"><h3>Patrocinador de camiseta</h3><span class="badge ${G.sponsor.active?'badge-good':'badge-avg'}">${G.sponsor.active?'Contrato vigente':'Sin sponsor'}</span></div>${sponsorStatus()}<h4 style="margin-top:16px;color:var(--gold)">Propuestas comerciales</h4>${offers||'<div class="empty">No hay ofertas pendientes. Se renovarán al vencer el contrato activo.</div>'}</div></div>`;}
+function renderClub(){const team=getUserTeam();const facCards=Object.keys(FACILITIES).map(k=>{const f=FACILITIES[k],level=G.fac[k]||1,cost=facCost(f,level);return `<div class="facility"><div class="facility-top"><h4>${f.name}</h4><span class="level">Nivel ${level}/5</span></div><p>${f.desc}</p><div class="progress" style="margin-bottom:12px"><span style="width:${level*20}%"></span></div><div class="section-row"><span class="small text-muted">${level>=5?'Nivel máximo':`Próxima mejora: ${money(cost)}`}</span>${k==='stadium'?`<button class="btn btn-sm btn-primary" onclick="switchView('stadium')">Ver estadio</button>`:`<button class="btn btn-sm btn-primary" onclick="upgradeFacility('${k}')" ${level>=5||team.budget<cost?'disabled':''}>${level>=5?'Completo':'Mejorar'}</button>`}</div></div>`;}).join('');const selectOptions=`<optgroup label="Primera División">${ALL_CLUBS.filter(t=>t.division===1).map(t=>`<option value="${t.id}" ${t.id===G.userTeamId?'selected':''}>${esc(t.n)}</option>`).join('')}</optgroup><optgroup label="Primera Nacional · Zona A">${ALL_CLUBS.filter(t=>t.division===2&&t.zone==='A').map(t=>`<option value="${t.id}" ${t.id===G.userTeamId?'selected':''}>${esc(t.n)}</option>`).join('')}</optgroup><optgroup label="Primera Nacional · Zona B">${ALL_CLUBS.filter(t=>t.division===2&&t.zone==='B').map(t=>`<option value="${t.id}" ${t.id===G.userTeamId?'selected':''}>${esc(t.n)}</option>`).join('')}</optgroup>`;document.getElementById('view-club').innerHTML=`<div class="page-head"><div><div class="eyebrow">Gestión institucional</div><h2>El club</h2><p>${competitionLabel()} · Invertí en la infraestructura para mejorar la recaudación y el desarrollo deportivo.</p></div><span class="badge badge-neutral">${esc(team.city)}</span></div><div class="hero"><div class="hero-content"><div class="eyebrow">Institución deportiva</div><h2>${esc(team.n)}</h2><p>Fuerza estimada del equipo: <strong>${Math.round(teamStrength(team.id))}/100</strong><br>Confianza de la dirigencia: <strong>${Math.round(G.board.conf)}/100</strong></p><div class="hero-actions"><button class="btn btn-primary" onclick="switchView('finances')">Administrar ingresos</button><button class="btn" onclick="switchView('market')">Reforzar plantel</button></div></div>${crest(team,'hero')}</div><div style="margin-bottom:14px">${trophyBarHTML(team,true)}</div><div class="panel"><div class="section-row"><h3>Instalaciones del club</h3><span class="small text-muted">Mejoras hasta nivel 5</span></div><div class="grid grid-2">${facCards}</div><p class="small text-muted" style="margin-top:12px">Al terminar cada temporada tus jugadores progresan (o declinan) según su edad: el centro de entrenamiento mejora esa evolución y las inferiores suben más juveniles y de mayor potencial.</p></div><div class="panel" style="margin-top:14px"><div class="section-row"><h3>Empezar otra carrera</h3><span class="badge badge-avg">Reinicia la partida</span></div><p class="text-muted">Podés elegir otro club de la liga. Se perderán los resultados y el progreso de la partida actual guardada.</p><div class="filter-row"><label for="club-selector" class="small text-muted">Club</label><select class="form-control" id="club-selector">${selectOptions}</select><button class="btn btn-danger" onclick="newCareer()">Nueva carrera</button></div></div>`;}
 function renderAll(){
   if(!G)return;
   renderHeader();renderOverview();renderSquad();renderTactics();renderTraining();renderAcademy();renderAnalyst();renderMedical();renderMarket();renderCalendar();renderCups();renderStats();renderFinances();renderClub();
@@ -7096,7 +7104,7 @@ const STAD_TIER=['','Cancha de barrio','Estadio popular','Estadio moderno','Esta
 function stadiumUpgradeCost(kind,side){
   const S=G.stadium;
   const cur=kind==='stand'?S.stands[side]:S[kind];
-  return STAD_COST[kind][cur]||null;
+  return stadCost(kind,cur)||null;
 }
 // Duración de las obras (en semanas: cada fecha de liga y cada semana de pretemporada)
 const STAD_WEEKS={
@@ -7117,7 +7125,7 @@ function upgradeStadium(kind,side){
   if(cur>=STAD_MAX[kind]){toast('Ya está al máximo.');return;}
   if(workFor(kind,side)){toast('Ya hay una obra en marcha en esa instalación.');return;}
   if(worksList().length>=MAX_WORKS){toast('Solo se pueden hacer '+MAX_WORKS+' obras al mismo tiempo. Esperá a que termine una.');return;}
-  const cost=STAD_COST[kind][cur],weeks=STAD_WEEKS[kind][cur];
+  const cost=stadCost(kind,cur),weeks=STAD_WEEKS[kind][cur];
   if(t.budget<cost){toast('No alcanza el presupuesto para esta obra.');return;}
   t.budget-=cost;
   const w={id:(G.nextWorkId=(G.nextWorkId||0)+1),kind,side:kind==='stand'?side:null,to:cur+1,weeks,left:weeks,cost};
@@ -7290,7 +7298,7 @@ function upgBtn(kind,side){
   if(cur>=STAD_MAX[kind])return '<span class="badge badge-good">Máximo</span>';
   const w=workFor(kind,side);
   if(w)return `<span class="badge badge-avg">En obra · ${weeksTxt(w.left)}</span>`;
-  const cost=STAD_COST[kind][cur],full=worksList().length>=MAX_WORKS;
+  const cost=stadCost(kind,cur),full=worksList().length>=MAX_WORKS;
   return `<button class="btn btn-sm btn-primary" onclick="upgradeStadium('${kind}',${side?`'${side}'`:'null'})" ${t.budget<cost||full?'disabled':''} title="${full?'Hay '+MAX_WORKS+' obras en marcha':''}">Mejorar · ${compactMoney(cost)} · ${weeksTxt(STAD_WEEKS[kind][cur])}</button>`;
 }
 function workBar(kind,side){return "";const w=workFor(kind,side);if(!w)return '';const pct=Math.round((w.weeks-w.left)/w.weeks*100);return `<div class="small" style="margin:2px 0 8px">🚧 Obra en curso: <strong>${esc(workLabel(w))}</strong><div class="progress" style="margin:6px 0 2px"><span style="width:${pct}%;background:var(--gold,#f4c76b)"></span></div><span class="text-muted">Faltan ${weeksTxt(w.left)} (${pct}%)</span></div>`;}
@@ -7368,6 +7376,67 @@ function stadFrameHTML(t){
   <div class="sf-row" aria-label="Vallas costado Sur">${stadPanelsHTML('S')}</div></div>
   <div class="sf-lab"><span>▲ Norte (arriba) · ▼ Sur (abajo) · ◀ Oeste · ▶ Este</span><span>Las vallas del partido aparecen en la animación del juego</span></div>`;
 }
+
+// ---------------------------------------------------------------------------
+// Negocios del club: tienda oficial (partidos de local) y socios (todas las fechas). Escalan con el tamaño de la hinchada.
+// ---------------------------------------------------------------------------
+// Socios reales: Informe de Clubes 2025 de la AFA (28 clubes de Primera). Colón (2022) y Godoy Cruz (2024) también son datos de la AFA.
+// El resto son estimaciones redondeadas (no hay informe oficial para esas categorías).
+const SOCIOS_REAL={ind:165262,riv:352712,boc:282644,rac:102707,san:89717,vel:79083,est:55871,gim:35389,hur:68755,new:84759,ros:104951,lan:36206,ban:16803,arg:20069,tal:70582,bel:67318,pla:9132,def:7400,union:22774,indriv:18926,
+  ccsde:6567,riestra:1007,inst:29156,atuc:27956,bar:3107,sar:9340,tig:9181,aldo:5604,colon:16000,godoycruz:8141};
+const SOCIOS_EST={ferro:14000,moron:4500,gimmza:8000,nuevachicago:12000,chacarita:13000,smtucuman:14000,gimjujuy:9000,sanmartinsj:10000,patronato:4000,quilmes:15000,rafaela:6000,
+  estrc:1500,allboys:7000,madryn:3500,chacof:4000,estba:3000,racingcba:5000,losandes:4500,mitre:5000,almirante:3500,santelmo:1500,sanmiguel:2500,defbelgrano:4500,atlanta:9000,almagro:8000,temperley:5000,tristansuarez:2000,agropecuario:2000,gimtiro:4500,maipu:3000,
+  bolivar:600,centralnorte:2500,acassuso:3000,guemes:6000,colegiales:1500,midland:2000,argrosario:2500,ccrosario:3500,cambaceres:700,centroesp:800,canuelas:700,muniz:600,sacachispas:1200,puertonuevo:600,yupanqui:700,fenix:600,estrelladelsur:500,paraguayo:400,elporvenir:2000,despanol:1500};
+function sociosBase(id){return SOCIOS_REAL[id]||SOCIOS_EST[id]||2000;}
+function sociosEsReal(id){return !!SOCIOS_REAL[id];}
+const BIZ={
+  shop:{name:'Tienda oficial',icon:'🛍',k:.12,desc:'Camisetas y merchandising. Vende en cada partido de local, según el tamaño de tu hinchada.'},
+  socios:{name:'Socios del club',icon:'🪪',k:.05,desc:'Cada socio paga su cuota todas las fechas. Los socios crecen con las victorias y las campañas, y bajan con las derrotas.'}
+};
+const BIZ_MAX=5;
+function ensureBiz(){
+  if(!G.biz)G.biz={shop:0,socios:0,mood:1};
+  const id=G.userTeamId;
+  if(!G.biz.base||G.biz.baseId!==id){G.biz.baseId=id;G.biz.base=sociosBase(id);G.biz.members=G.biz.base;}
+  if(!G.biz.members)G.biz.members=G.biz.base;
+  return G.biz;
+}
+function sociosFactor(){const b=ensureBiz();return Math.max(.1,Math.min(1,b.base/60000));}
+function bizCost(lvl,key){const k=key==='socios'?sociosFactor():1;return Math.round((600000+450000*lvl)*costMult()*k/1000)*1000;}
+// rendimiento decreciente: los clubes enormes cobran más, pero no proporcionalmente a su cantidad de socios
+function sociosIncomeAt(lv){const b=ensureBiz();return Math.round(5.4*Math.pow(b.members,.75)*(1+.25*lv)/100)*100;}
+function bizIncome(key){const b=ensureBiz(),lv=b[key]||0;if(key==='socios')return sociosIncomeAt(lv);if(!lv)return 0;return Math.round(lv*BIZ[key].k*stadiumTicket()/1000)*1000;}
+// Evolución de los socios en cada fecha: crecen con las victorias y las campañas, bajan con las derrotas
+function sociosTick(res){
+  const b=ensureBiz(),lv=b.socios||0;
+  const g=.0015*lv+(res>0?.004:res<0?-.004:0)-.0003;
+  b.members=Math.round(Math.max(b.base*.6,Math.min(b.base*2.5,b.members*(1+g))));
+}
+function upgradeBiz(key){
+  const B=BIZ[key];if(!B)return;const b=ensureBiz(),lv=b[key]||0,t=getUserTeam();
+  if(lv>=BIZ_MAX){toast('Ya está al máximo.');return;}
+  const cost=bizCost(lv,key);if(t.budget<cost){toast('No alcanza el presupuesto.');return;}
+  t.budget-=cost;b[key]=lv+1;
+  logEvent('Negocio del club',`${B.name}: nivel ${b[key]}. Inversión de ${money(cost)}.`);
+  saveGame(false);renderAll();toast(B.name+' mejorada al nivel '+b[key]+'.');
+}
+function bizCards(){
+  const b=ensureBiz(),t=getUserTeam();
+  return Object.keys(BIZ).map(k=>{
+    const B=BIZ[k],lv=b[k]||0,cost=lv<BIZ_MAX?bizCost(lv,k):0,inc=bizIncome(k);
+    const nextInc=lv<BIZ_MAX?(k==='socios'?sociosIncomeAt(lv+1):Math.round((lv+1)*B.k*stadiumTicket()/1000)*1000):inc;
+    const per=k==='shop'?'por partido de local':'por fecha';
+    const extra=k==='socios'?`<div class="kv"><span>Socios actuales</span><strong>${b.members.toLocaleString('es-AR')}</strong></div>
+      <div class="kv"><span>Tendencia</span><strong>${b.mood>=1.05?'Entusiasmados':b.mood>=.95?'Conformes':'Enojados'}</strong></div>
+      <p class="small text-muted" style="margin:4px 0 0">${sociosEsReal(G.userTeamId)?'Cantidad real de socios según el Informe de Clubes 2025 de la AFA.':'Cantidad estimada de socios del club.'}</p>`:'';
+    return `<div class="panel"><div class="section-row"><h3>${B.icon} ${B.name}</h3><span class="badge ${lv?'badge-avg':'badge-neutral'}">Nivel ${lv}/${BIZ_MAX}</span></div>
+      <p class="small text-muted" style="margin:4px 0 8px">${B.desc}</p>${lvlBar(lv,BIZ_MAX)}
+      ${extra}
+      <div class="kv"><span>Ingreso actual</span><strong>${lv||k==='socios'?money(inc):'—'} ${lv||k==='socios'?per:''}</strong></div>
+      ${lv<BIZ_MAX?`<div class="kv"><span>Al subir de nivel</span><strong>${money(nextInc)} ${per}</strong></div><button class="btn btn-sm btn-primary" style="margin-top:8px" onclick="upgradeBiz('${k}')" ${t.budget<cost?'disabled':''}>${k==='socios'?'Campaña de socios':'Mejorar'} · ${compactMoney(cost)}</button>`:'<span class="badge badge-good">Máximo</span>'}
+    </div>`;
+  }).join('');
+}
 function renderStadium(){
   const el=document.getElementById('view-stadium');if(!el)return;
   ensureStadium();
@@ -7400,7 +7469,8 @@ function renderStadium(){
   <h3 class="sub-h">Tribunas</h3><div class="grid grid-4">${standCards}</div>
   <h3 class="sub-h">Instalaciones</h3><div class="grid grid-4">${compCards}</div>
   <h3 class="sub-h">Vallas publicitarias</h3><div class="grid grid-4">${sidesBoards}</div>
-  <div class="panel" style="margin-top:14px"><div class="section-row"><h3>Propuestas de vallas</h3></div>${offers}</div>`;
+  <div class="panel" style="margin-top:14px"><div class="section-row"><h3>Propuestas de vallas</h3></div>${offers}</div>
+  <h3 class="sub-h">Negocios del club</h3><div class="grid grid-2">${bizCards()}</div>`;
 }
 const _renderAllStad=renderAll;
 renderAll=function(){_renderAllStad();renderStadium();try{stadHydrate();}catch(e){}};
@@ -9166,7 +9236,7 @@ function animDraw(){
   for(let i=0;i<bands;i++){c.fillStyle=i%2?'rgba(255,255,255,.035)':'rgba(0,0,0,.05)';c.fillRect(mx+pw/bands*i,my,pw/bands+1,ph);}
   // tribunas con hinchas (arriba y abajo de la cancha)
   if(A.fans){
-    const bz=H*.04,now=performance.now(),cel=A.seg&&A.seg.k==='celebrate',amp=cel?H*.012:H*.0025,dr=Math.max(1.6,H*.0115),stp=dr*2.35;
+    const bz=H*.04,now=performance.now(),cel=A.seg&&A.seg.k==='celebrate',celT=cel?A.seg.t:-1,awayX=W*.83,amp=cel?H*.012:H*.0025,dr=Math.max(1.6,H*.0115),stp=dr*2.35;
     const rs=(i,j)=>{const x=Math.sin(i*127.1+j*311.7+A.seedN)*43758.5453;return x-Math.floor(x);};
     if(A.seedN===undefined)A.seedN=(A.rng?A.rng()*100:7);
     [[0,my-bz-1,1],[H-my+bz+1,H,-1]].forEach(([y0,y1,dir],bi)=>{
@@ -9179,13 +9249,20 @@ function animDraw(){
         const yy=dir>0?y1-(r+.7)*stp:y0+(r+.7)*stp,cols=Math.floor(W/stp);
         for(let i=0;i<cols;i++){
           const xx=(i+.5)*stp+(r%2?stp/2:0);if(xx>W-dr)continue;
-          const away=bi===0&&xx>W*.86&&r>=0;
+          const away=bi===0&&xx>awayX;
+          if(bi===0&&xx>awayX-stp*1.6&&xx<=awayX)continue;
           const pal=away?A.fans.a:A.fans.h,q=rs(i,r+bi*9);
           const col=q<.42?pal[0]:q<.7?pal[1]:q<.82?'#f1f1f1':q<.93?'#2b3249':'#d8b08c';
-          const bob=Math.abs(Math.sin(now/(cel?110:420)+i*.9+r*1.7))*(cel?amp:amp*.6);
+          const fest=cel&&celT===(away?1:0),bob=Math.abs(Math.sin(now/(fest?110:420)+i*.9+r*1.7))*(fest?amp:cel?0:amp*.6);
           c.fillStyle=col;c.beginPath();c.arc(xx,yy-bob,dr,0,6.2832);c.fill();
           c.fillStyle='rgba(0,0,0,.28)';c.beginPath();c.arc(xx,yy-bob+dr*.55,dr*.95,0,3.1416);c.fill();
         }
+      }
+      if(bi===0){
+        const fx=awayX-stp*.8;c.fillStyle='#05080f';c.fillRect(fx-stp*.75,y0,stp*1.5,hgt);
+        c.strokeStyle='rgba(190,200,220,.75)';c.lineWidth=1;
+        for(let k=-2;k<=2;k++){c.beginPath();c.moveTo(fx+k*stp*.3,y0);c.lineTo(fx+k*stp*.3,y1);c.stroke();}
+        c.beginPath();c.moveTo(fx-stp*.75,y0+hgt*.38);c.lineTo(fx+stp*.75,y0+hgt*.38);c.moveTo(fx-stp*.75,y0+hgt*.72);c.lineTo(fx+stp*.75,y0+hgt*.72);c.stroke();
       }
     });
   }
@@ -9450,7 +9527,7 @@ if(typeof settleFinances==='function'){
     try{
       const t=getUserTeam(),f=G.lastFinance;if(!f)return r;
       const h=G.finHist||(G.finHist=[]);
-      h.push({s:G.season,r:G.round,b:Math.round(t.budget),n:Math.round(f.net),i:Math.round(f.tickets+f.boards+f.sponsor+f.tv+f.cup+f.prizes),w:Math.round(f.wages)});
+      h.push({s:G.season,r:G.round,b:Math.round(t.budget),n:Math.round(f.net),i:Math.round(f.tickets+f.boards+f.sponsor+f.tv+(f.merch||0)+(f.socios||0)+f.cup+f.prizes),w:Math.round(f.wages)});
       if(h.length>80)G.finHist=h.slice(-80);
     }catch(e){}
     return r;
@@ -10164,7 +10241,7 @@ const DIV_INFO={
   4:{name:'Primera C',short:'Primera C',kick:'Cuarta categoría'}
 };
 const DIV_SIZE=20,DIV_ROUNDS=38,PYR_MOVES=2;           // PYR_MOVES: cuántos suben / bajan entre divisiones
-const DIV_TV={1:200000,2:160000,3:90000,4:40000};
+const DIV_TV={1:200000,2:200000,3:130000,4:90000};
 const DIV_WAGE={1:1,2:1,3:.75,4:.55};   // las categorías bajas pagan sueldos más chicos
 const DIV_VALUE={1:1,2:1,3:.7,4:.45};   // los pases de las categorías bajas valen menos
 const DIV_MONEY={1:.75,2:.4,3:.28,4:.2};
