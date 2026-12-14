@@ -7317,9 +7317,12 @@ function stadModelFor(team){
     if(team&&team.id===G.userTeamId)return STAD_MODELS[Math.max(0,Math.min(4,stadiumLevel()-1))];
     const h=hashOf(team.id),d=team.division;
     if(team.foreign){const pw=team.power||70;return pw>=82?(h%2?'europeo':'bowl'):pw>=74?(h%2?'bowl':'grande'):'grande';}
-    if(d===1){const big=(team.power||0)>=80||(h%5===0);return big?['bowl','grande','europeo'][h%3]:['grande','popular','popular'][h%3];}
-    if(d===2)return ['popular','grande','popular','chica'][h%4];
-    if(d===3)return ['popular','chica','chica'][h%3];
+    // por tamaño del club (socios): los estadios grandes son de los clubes grandes
+    const so=sociosBase(team.id);
+    if(so>=150000)return 'europeo';
+    if(so>=65000)return 'bowl';
+    if(so>=25000)return 'grande';
+    if(so>=7000)return 'popular';
     return 'chica';
   }catch(e){return 'popular';}
 }
