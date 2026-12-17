@@ -7944,9 +7944,11 @@ toast=function(msg){
 // --- Música -------------------------------------------------------------------
 const MUS={tracks:{menu:'m_menu',decisivo:'m_decisivo',final:'m_final'},ctx:'menu',els:{},cur:null,want:'menu',unlocked:false,paused:false,vol:.3,fade:null};
 function musEnabled(){try{return localStorage.getItem('fm_music')!=='0';}catch(e){return true;}}
+// iPhone/Safari viejo no reproduce .ogg: en ese caso se usa la copia .mp3 (si existe)
+function musExt(){try{const t=document.createElement('audio');return t.canPlayType&&t.canPlayType('audio/ogg; codecs="vorbis"')?'ogg':'mp3';}catch(e){return 'ogg';}}
 function musEl(n){
   if(!MUS.els[n]){
-    const a=new Audio('audio/'+n+'.ogg');a.loop=true;a.preload='auto';a.volume=0;
+    const a=new Audio('audio/'+n+'.'+musExt());a.loop=true;a.preload='auto';a.volume=0;
     a.addEventListener('error',()=>{a._bad=true;});
     // si el sistema pausa la pista actual (foco de audio, llamada, etc.) se reanuda sola
     a.addEventListener('pause',()=>{if(!a._stop&&MUS.cur===n&&!MUS.paused&&MUS.unlocked&&musEnabled()&&!document.hidden)setTimeout(musApply,400);});
