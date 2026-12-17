@@ -7973,7 +7973,10 @@ function musFadeLoop(){
 }
 // Tema del menú según el próximo partido del usuario:
 //  final = final de copa o clásico oficial · decisivo = ascenso, descenso o definición del torneo · menu = el resto (incluye copas)
-function musIsClasico(a,b){try{return LIGA_CLASICOS.some(p=>(p[0]===a&&p[1]===b)||(p[0]===b&&p[1]===a));}catch(e){return false;}}
+function musOfficialClasico(a,b){try{return LIGA_CLASICOS.some(p=>(p[0]===a&&p[1]===b)||(p[0]===b&&p[1]===a));}catch(e){return false;}}
+// Liga online: un cruce entre dos jugadores humanos se vive como clásico (menu y musica)
+function musHumanDuel(a,b){try{return !!(typeof ON!=='undefined'&&ON&&ON.names&&a!==b&&ON.names[a]&&ON.names[b]);}catch(e){return false;}}
+function musIsClasico(a,b){return musOfficialClasico(a,b)||musHumanDuel(a,b);}
 function musCtx(){
   try{
     if(typeof G==='undefined'||!G||G.unemployed||G.seasonFinished||!G.userTeamId)return 'menu';
@@ -10204,8 +10207,8 @@ function matchTag(){
     const cup=(e.k==='C'||e.k==='I'),fin=cup&&/·\s*Final$/.test(e.t||''),cla=!!(opp&&musIsClasico(u,opp.id));
     const vs=' · vs '+e.o+' · '+when;
     const parts=(e.t||'').split(' · '),comp=parts[0],rest=parts.slice(1).join(' · ');
-    if(fin)return {th:'final',pal:/Libertadores/i.test(comp)?'lib':/Sudamericana/i.test(comp)?'sud':/Argentina/i.test(comp)?'arg':'',cls:'fin',ic:'🏆',t:'FINAL · '+comp.toUpperCase()+(cla?' · CLÁSICO':''),s:'vs '+e.o+' · '+when};
-    if(cla)return {th:'fire',cls:'cla',ic:'🔥',t:'CLÁSICO',s:(e.t||'')+vs};
+    if(fin)return {th:'final',pal:/Libertadores/i.test(comp)?'lib':/Sudamericana/i.test(comp)?'sud':/Argentina/i.test(comp)?'arg':'',cls:'fin',ic:'🏆',t:'FINAL · '+comp.toUpperCase()+(cla?(musOfficialClasico(u,opp.id)?' · CLÁSICO':' · DUELO DE HUMANOS'):''),s:'vs '+e.o+' · '+when};
+    if(cla)return {th:'fire',cls:'cla',ic:'🔥',t:(musOfficialClasico(u,opp.id)?'CLÁSICO':'DUELO DE HUMANOS'),s:(e.t||'')+vs};
     if(musCtx()==='decisivo'){
       const dv=getUserTeam().division,ps=standings().findIndex(t=>t.id===u)+1,low=dv<4&&ps>=17;
       return {th:'fire',cls:'dec',ic:'⚔️',t:low?'DEFINÍS LA PERMANENCIA':dv>1?'DEFINÍS EL ASCENSO':(ps===1?'DEFINÍS EL TÍTULO':'PARTIDO DECISIVO'),s:(e.t||'')+vs};
@@ -10634,7 +10637,7 @@ LIGA_CLASICOS.push(['allboys','ferro'],['atlanta','chacarita'],['colon','union']
   // pedidos expresos
   ['nuevachicago','vel'],['nuevachicago','moron'],['nuevachicago','chacarita'],['quilmes','def'],['defbelgrano','pla'],['sanmartinsj','indriv'],['sanmartinsj','godoycruz'],['almirante','moron'],
   // por cercanía, solo entre clubes que antes no tenían clásico
-  ['maipu','godoycruz'],['sacachispas','despanol'],['estrelladelsur','paraguayo'],['puertonuevo','paraguayo'],['centroesp','colegiales'],['midland','moron'],
+  ['maipu','godoycruz'],['sacachispas','despanol'],['estrelladelsur','paraguayo'],['puertonuevo','paraguayo'],['sanmiguel','colegiales'],['midland','moron'],
   ['fenix','sanmiguel'],['acassuso','sanmiguel'],['santelmo','quilmes'],['cambaceres','santelmo'],['elporvenir','almirante'],['patronato','rafaela']);
 
 // ---------------- Estadios iniciales según el tamaño del club ----------------
