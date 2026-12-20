@@ -11301,7 +11301,7 @@ refreshStartInfo();
 // El servidor juega la fecha todos los dias a las 21:00 (ART); aca solo se decide y se mira.
 // ---------------------------------------------------------------------------
 const ON={URL:'https://ncngicqdajdemcvsjvqm.supabase.co',KEY:'sb_publishable_Vmm4KfME5L9o_zNSBAIfnw_yEHzu5Hr',
-  SK:'fmo_sess1',CK:'fmo_code1',NK:'fmo_user1',sess:null,member:null,next:null,round:null,season:null,ver:null,
+  SK:'fmo_sess1',CK:'fmo_code1',NK:'fmo_user1',sess:null,member:null,members:[],next:null,round:null,season:null,ver:null,
   replay:false,inCall:false,ready:false,sig:'',outbox:[],pending:[],pollT:null,clubs:[],busy:false};
 const ON_LOGO='<svg viewBox="0 0 64 70" aria-hidden="true"><defs><clipPath id="wfa-c"><path d="M9 8 H55 V36 Q55 54 32 66 Q9 54 9 36 Z"/></clipPath></defs><path d="M6 5 H58 V37 Q58 58 32 69 Q6 58 6 37 Z" fill="#f4f6fb"/><g clip-path="url(#wfa-c)"><rect x="0" y="0" width="64" height="70" fill="#0b2a55"/><rect x="0" y="22" width="64" height="12" fill="#75c9f4"/><rect x="0" y="34" width="64" height="12" fill="#ffffff"/><rect x="0" y="46" width="64" height="24" fill="#75c9f4"/></g><path d="M9 8 H55 V36 Q55 54 32 66 Q9 54 9 36 Z" fill="none" stroke="#0b2a55" stroke-width="1.6"/><g transform="translate(32 39) scale(.89) skewX(-10) translate(-33 -38.5)" stroke-linejoin="round"><path id="fm" d="M15 27 H31 V33 H22 V36.5 H29.5 V42.5 H22 V50 H15 Z M33 50 V27 H40.5 L42 36 L43.5 27 H51 V50 H44.5 V38 L42 44.5 L39.5 38 V50 Z" fill="#0b2a55" stroke="#fff" stroke-width="3.2" paint-order="stroke"/></g><g fill="#f6c343" stroke="#b8870f" stroke-width=".4" stroke-linejoin="round"><polygon points="21.50,10.70 22.76,13.76 26.07,14.02 23.54,16.16 24.32,19.38 21.50,17.65 18.68,19.38 19.46,16.16 16.93,14.02 20.24,13.76"/><polygon points="32.00,8.70 33.52,12.40 37.52,12.71 34.47,15.30 35.41,19.19 32.00,17.09 28.59,19.19 29.53,15.30 26.48,12.71 30.48,12.40"/><polygon points="42.50,10.70 43.76,13.76 47.07,14.02 44.54,16.16 45.32,19.38 42.50,17.65 39.68,19.38 40.46,16.16 37.93,14.02 41.24,13.76"/></g><g><polygon points="2.0,50.5 62.0,50.5 59.0,56.25 62.0,62.0 2.0,62.0 5.0,56.25" fill="#0b2a55" transform="translate(.6 .9)" opacity=".35"/><polygon points="2.0,50.5 62.0,50.5 59.0,56.25 62.0,62.0 2.0,62.0 5.0,56.25" fill="#0b2a55"/><polygon points="3.2,51.5 60.8,51.5 58.6,56.25 60.8,61.0 3.2,61.0 5.4,56.25" fill="#f4c76b"/><g transform="translate(18.16 53.26) scale(0.2600) skewX(-10)" fill="#0b2a55" fill-rule="evenodd"><path transform="translate(0.0 0)" d="M6 0H12Q18 0 18 6V17Q18 23 12 23H6Q0 23 0 17V6Q0 0 6 0ZM7.2 5.8Q7 5.8 7 6.5V16.5Q7 17.2 7.2 17.2H10.8Q11 17.2 11 16.5V6.5Q11 5.8 10.8 5.8Z"/><path transform="translate(20.5 0)" d="M0 23V0H6.5L11.5 12.5V0H18V23H11.5L6.5 10.5V23Z"/><path transform="translate(41.0 0)" d="M0 0H7V17H16V23H0Z"/><path transform="translate(59.5 0)" d="M0 0H7V23H0Z"/><path transform="translate(69.0 0)" d="M0 23V0H6.5L11.5 12.5V0H18V23H11.5L6.5 10.5V23Z"/><path transform="translate(89.5 0)" d="M0 0H17V6H7V8.8H15V14.2H7V17H17V23H0Z"/></g></g></svg>';
 const onEsc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -11382,12 +11382,35 @@ function onLogout(){try{onNotifDropToken();}catch(e){}onLS(ON.SK,null);try{locat
 
 async function onEnter(){
   onScreen('<p class="on-sub">Conectando con la liga…</p>');
-  const mem=await sb(`/rest/v1/members?user_id=eq.${ON.sess.uid}&select=league_id,team_id,display_name&order=joined_at.desc&limit=1`);
-  if(!mem.length){onJoinScreen();return;}
-  ON.member=mem[0];
+  const all=await sb(`/rest/v1/members?user_id=eq.${ON.sess.uid}&select=league_id,team_id,display_name,joined_at&order=joined_at.asc`);
+  if(!all.length){onJoinScreen();return;}
+  // un mismo usuario puede manejar hasta 3 clubes de su liga mas reciente
+  const lid=all[all.length-1].league_id;
+  ON.members=all.filter(m=>m.league_id===lid).slice(-3);
+  const want=ON.pickTeam||onLS('fo_active_'+lid);ON.pickTeam=null;
+  ON.member=ON.members.find(m=>m.team_id===want)||ON.members[ON.members.length-1];
+  onLS('fo_active_'+lid,ON.member.team_id);
   const r=await onLoadLeague(true);
   if(r==='ok')onStartGame();else onWaitScreen();
 }
+// payload con el club al que pertenece la decision (un usuario puede tener varios clubes)
+function onWrap(p,team){return (p&&typeof p==='object'&&!Array.isArray(p))?Object.assign({},p,{_team:team}):{_team:team,_v:p};}
+function onUnwrap(p){if(!p||typeof p!=='object'||!p._team)return p;if('_v' in p)return p._v;const c=Object.assign({},p);delete c._team;return c;}
+function onClubName(id){return (ALL_CLUBS.find(t=>t.id===id)||{}).n||id;}
+// cambiar de club dentro de la misma sesion
+async function onSwitchClub(team){
+  if(ON.busy||!ON.members.some(m=>m.team_id===team)||(ON.member&&team===ON.member.team_id&&ON.ready))return;
+  ON.busy=true;closeModal();
+  try{await onFlush();}catch(e){}
+  ON.ready=false;
+  ON.member=ON.members.find(m=>m.team_id===team);onLS('fo_active_'+ON.member.league_id,team);
+  onScreen('<p class="on-sub">Cambiando a <strong>'+onEsc(onClubName(team))+'</strong>…</p>');
+  try{const r=await onLoadLeague(true);if(r==='ok')onStartGame();else onWaitScreen();}
+  catch(e){onScreen('<p class="on-sub">No se pudo cambiar de club.</p><div id="on-err" class="on-err">'+onEsc(e.message)+'</div><div class="on-row"><button class="btn btn-primary" onclick="onSwitchClub(\''+team+'\')">Reintentar</button></div>');}
+  finally{ON.busy=false;}
+}
+function onBackToGame(){if(ON.ready)onHide();else onWaitScreen();}
+function onAddClub(){closeModal();onJoinScreen();}
 
 // ---- lobby: unirse con el codigo y elegir club ----
 function onJoinScreen(msg){
@@ -11396,7 +11419,7 @@ function onJoinScreen(msg){
   <label>Tu nombre de manager</label><input id="on-name" class="form-control" maxlength="24" value="${onEsc(ON.sess.name||'')}">
   <label>Tu club</label><select id="on-club" class="form-control"><option value="">Escribí el código para ver los clubes</option></select>
   <div id="on-err" class="on-err">${onEsc(msg||'')}</div>
-  <div class="on-row"><button class="btn btn-primary" onclick="onJoin()">Entrar a la liga</button><button class="btn" onclick="onLogout()">Cambiar de usuario</button></div>
+  <div class="on-row"><button class="btn btn-primary" onclick="onJoin()">${ON.member?'Sumar este club':'Entrar a la liga'}</button>${ON.member?'<button class="btn" onclick="onBackToGame()">Volver</button>':'<button class="btn" onclick="onLogout()">Cambiar de usuario</button>'}</div>
   <p class="on-hint">Podés elegir un club de cualquier división. Los clubes ocupados aparecen bloqueados.</p>`);
   onCodeInput();
 }
@@ -11421,6 +11444,7 @@ async function onJoin(){
   try{
     await sb('/rest/v1/rpc/join_league',{method:'POST',body:{p_code:code,p_team:team,p_name:name}});
     onLS(ON.CK,code);
+    ON.pickTeam=team;
     await onEnter();
   }catch(e){onErr(e.message);}finally{ON.busy=false;}
 }
@@ -11428,7 +11452,8 @@ function onWaitScreen(){
   onScreen(`<p class="on-sub">Ya estás en la liga con <strong>${onEsc((ALL_CLUBS.find(t=>t.id===ON.member.team_id)||{}).n||ON.member.team_id)}</strong>.</p>
   <p>Tu club se incorpora al mundo en la <strong>próxima fecha</strong> (13:00, 17:00 o 21:00, la que llegue primero). Cuando pase, esta pantalla te lleva sola al juego.</p>
   <p class="on-count" id="on-count">${onEsc(onLeft())}</p>
-  <div class="on-row"><button class="btn btn-primary" onclick="onPoll(true)">Actualizar</button><button class="btn" onclick="onLogout()">Salir</button></div>`);
+  <div class="on-row"><button class="btn btn-primary" onclick="onPoll(true)">Actualizar</button><button class="btn" onclick="onLogout()">Salir</button></div>
+  ${ON.members.length>1?'<p class="on-hint" style="margin-top:14px">Tus otros clubes:</p><div class="on-row" style="flex-wrap:wrap">'+ON.members.filter(m=>m.team_id!==ON.member.team_id).map(m=>'<button class="btn" onclick="onSwitchClub(\''+m.team_id+'\')">'+onEsc(onClubName(m.team_id))+'</button>').join('')+'</div>':''}`);
   onStartPoll();
 }
 
@@ -11443,7 +11468,7 @@ async function onLoadLeague(first){
   try{const ms=await sb(`/rest/v1/members?league_id=eq.${L}&select=team_id,display_name`);ON.names={};(ms||[]).forEach(m=>{ON.names[m.team_id]=m.display_name;});}catch(e){ON.names=ON.names||{};}
   if(!st.length||!st[0].data_gz||!hs.length||!hs[0].data_gz)return 'wait';
   const pend=await sb(`/rest/v1/actions?league_id=eq.${L}&user_id=eq.${ON.sess.uid}&applied_at=is.null&order=id.asc&select=id,kind,payload`);
-  ON.pending=pend||[];
+  ON.pending=(pend||[]).filter(a=>{const t=a.payload&&typeof a.payload==='object'&&a.payload._team;return t?t===ON.member.team_id:(ON.members.length<=1||ON.member.team_id===ON.members[0].team_id);}).map(a=>Object.assign({},a,{payload:onUnwrap(a.payload)}));
   onBuild(st[0].data_gz,hs[0].data_gz);
   ON.ver=st[0].version;ON.round=lg[0].round;ON.season=lg[0].season;
   return 'ok';
@@ -11521,7 +11546,7 @@ function onRelabel(){
 
 // ---- enviar decisiones ----
 async function onSend(kind,payload){
-  const row={league_id:ON.member.league_id,user_id:ON.sess.uid,kind,payload};
+  const row={league_id:ON.member.league_id,user_id:ON.sess.uid,kind,payload:onWrap(payload,ON.member.team_id)};
   try{await sb('/rest/v1/actions',{method:'POST',prefer:'return=minimal',body:row});}
   catch(e){ON.outbox.push(row);_toastOn('No se pudo enviar tu decisión. Reintento solo apenas haya conexión.');}
 }
@@ -11648,8 +11673,8 @@ renderMarket=function(){
 function onMenu(){
   if(!ON.member)return;
   const code=onLS(ON.CK)||'';
-  openModal('Tu liga online',`<p><strong>${onEsc(ON.leagueName||'Liga')}</strong> · ${onEsc(ON.sess.name||'')}</p><p class="small text-muted">${onEsc(onLeft())}</p>${code?`<p class="small">Código para invitar amigos: <strong>${onEsc(code)}</strong></p>`:''}`,
-    [{label:'Cerrar',action:closeModal},{label:'Actualizar ahora',action:()=>{closeModal();onPoll(true);}}].concat(onNotifNative()?[{label:'Avisos: '+(onNotifOn()?'activados':'desactivados')+' (tocar para cambiar)',action:()=>{closeModal();onNotifToggle();}}]:[]).concat([{label:'Cerrar sesión',action:()=>{closeModal();onLogout();}}]));
+  openModal('Tu liga online',`<p><strong>${onEsc(ON.leagueName||'Liga')}</strong> · ${onEsc(ON.sess.name||'')}</p><p class="small">Club actual: <strong>${onEsc(onClubName(ON.member.team_id))}</strong>${ON.members.length>1?' ('+ON.members.length+' clubes)':''}</p><p class="small text-muted">${onEsc(onLeft())}</p>${code?`<p class="small">Código para invitar amigos: <strong>${onEsc(code)}</strong></p>`:''}`,
+    [{label:'Cerrar',action:closeModal},{label:'Actualizar ahora',action:()=>{closeModal();onPoll(true);}}].concat(ON.members.filter(m=>m.team_id!==ON.member.team_id).map(m=>({label:'Ir a '+onClubName(m.team_id),action:()=>onSwitchClub(m.team_id)}))).concat(ON.members.length<3?[{label:'Sumar otro club ('+ON.members.length+'/3)',action:onAddClub}]:[]).concat(onNotifNative()?[{label:'Avisos: '+(onNotifOn()?'activados':'desactivados')+' (tocar para cambiar)',action:()=>{closeModal();onNotifToggle();}}]:[]).concat([{label:'Cerrar sesión',action:()=>{closeModal();onLogout();}}]));
 }
 (function(){
   const el=document.getElementById('header-season');
@@ -11796,7 +11821,7 @@ async function onPushRegister(PN){
   });
   PN.addListener('registrationError',()=>{});
   PN.addListener('pushNotificationReceived',n=>{try{toast((n.title||'')+' — '+(n.body||''));onPoll(true);}catch(e){}});
-  PN.addListener('pushNotificationActionPerformed',()=>{try{onPoll(true);}catch(e){}});
+  PN.addListener('pushNotificationActionPerformed',ev=>{try{const tm=ev&&ev.notification&&ev.notification.data&&ev.notification.data.team;if(tm&&ON.members.some(m=>m.team_id===tm)&&ON.member.team_id!==tm)onSwitchClub(tm);else onPoll(true);}catch(e){}});
   await PN.register();
 }
 async function onNotifDropToken(){
