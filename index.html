@@ -191,7 +191,7 @@
 .modal-actions{flex-wrap:wrap}
 
 .squad-split{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(320px,1fr);gap:14px;align-items:start}
-.player-detail{position:sticky;top:88px;max-height:calc(100vh - 110px);overflow:auto}
+.player-detail{position:sticky;top:calc(88px + var(--mc,0px));max-height:calc(100vh - 110px - var(--mc,0px));overflow:auto}
 .sel-row{cursor:pointer}.sel-row.is-sel{background:rgba(var(--accent-rgb),.1)}
 .pd-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}.pd-head h3{margin:0 0 4px;font-size:18px}.pd-sub{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .pd-badges{display:flex;gap:5px;flex-wrap:wrap;margin-top:8px}.pd-ovr{display:flex;gap:8px;align-items:center;text-align:right}.pd-ovr small{color:var(--muted);font-size:10px;line-height:1.3}.pd-big{font-size:24px;min-width:48px;padding:8px}
@@ -705,6 +705,30 @@ body.x-bc .toast:not(.warn){display:none!important}
 /* Tema del club: más presencia del color (cabecera con franja de los colores, paneles y menú teñidos) */
 header{background:linear-gradient(90deg,rgba(var(--t1-rgb,12,15,23),.22),transparent 55%),var(--hdr,rgba(12,15,23,.92));border-bottom:0;position:sticky}
 header::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:linear-gradient(90deg,var(--t1,var(--gold)) 0 50%,var(--t2,var(--gold-lo)) 50% 100%)}
+
+/* Varios clubes: franja de clubes (celular) y lista en el menu lateral (pantallas grandes) */
+:root{--mc:0px;--hdr-h:60px}
+#club-strip{display:none;position:sticky;top:var(--hdr-h);z-index:45;gap:6px;padding:5px 12px;align-items:center;background:var(--hdr,rgba(12,15,23,.95));border-bottom:1px solid var(--border);overflow-x:auto;scrollbar-width:none}
+#club-strip::-webkit-scrollbar{display:none}
+.cs-chip{display:flex;align-items:center;gap:6px;padding:5px 11px;border-radius:9px;border:1px solid var(--border);background:transparent;color:var(--muted,#9aa4b8);font:600 12px/1 inherit;font-family:inherit;white-space:nowrap;cursor:pointer;min-height:28px;line-height:1}
+.cs-chip svg{width:14px;height:16px;flex:none}
+.cs-chip.on{background:rgba(var(--accent-rgb,244,199,107),.16);border-color:rgba(var(--accent-rgb,244,199,107),.55);color:var(--text,#fff)}
+.cs-add{padding:5px 10px;font-size:15px}
+#club-side{display:none;margin:8px 0 4px}
+#club-side .nav-btn{gap:8px}
+#club-side .nav-btn.cur{background:rgba(var(--accent-rgb,244,199,107),.16);box-shadow:inset 3px 0 0 rgba(var(--accent-rgb,244,199,107),.9);color:#fff}
+#club-side .nav-btn svg{width:14px;height:16px;flex:none}
+#club-side .cn-short{display:none}
+@media(max-width:740px){body.mc #club-strip{display:flex}}
+@media(orientation:landscape) and (max-height:520px) and (max-width:1100px) and (min-width:600px){
+  #club-side{margin:4px 0;grid-column:1/-1;grid-row:span var(--rows,1);display:grid!important;grid-auto-rows:minmax(42px,auto);grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}#club-side .nav-label{display:none}
+  #club-side .nav-btn span{font-size:10px!important;font-weight:600;line-height:1.1;width:auto;height:auto;opacity:1}
+  #club-side .nav-btn{display:flex!important;flex-direction:column;gap:2px;justify-content:center;align-items:center;text-align:center;padding:6px 2px;font-size:10px;height:auto!important;min-height:42px;max-height:none;overflow:visible;margin:0}
+  #club-side .nav-btn svg{width:16px;height:18px;display:block}
+  #club-side .cs-addbtn{display:none!important}
+  #club-side .cn-full{display:none}#club-side .cn-short{display:inline}
+}
+@media(min-width:741px){body.mc #club-side{display:block}}
 .sidebar{background:var(--side,rgba(21,26,39,.78))}
 .panel{background:linear-gradient(145deg,var(--p1,rgba(25,31,46,.96)),var(--p2,rgba(18,23,35,.96)))}
 .hero{background:radial-gradient(circle at 83% 30%,rgba(var(--accent-rgb,244,199,107),.28),transparent 30%),linear-gradient(120deg,var(--hero1,#202a3e),var(--hero2,#141925));border-color:rgba(var(--accent-rgb,244,199,107),.35)}
@@ -1015,7 +1039,7 @@ tr.q-champ td:first-child{box-shadow:inset 4px 0 #3fd16f}tr.q-lib td:first-child
   .tactics-grid>.panel{min-height:0;overflow-x:hidden;overflow-y:auto;margin:0;display:flex;flex-direction:column}
   .tactics-grid>.panel>.small,.tactics-grid>.panel>p{display:none}
   .tactics-grid .section-row{margin-bottom:4px}
-  .tactics-grid{--ph:calc(100vh - 42px - 16px - 52px - 40px)}
+  .tactics-grid{--ph:calc(100vh - 42px - 16px - 52px - 40px - var(--mc,0px))}
   .pitch-land{position:relative;width:calc(var(--ph)*9/7);height:var(--ph);margin:0 auto;flex:0 0 auto}
   .pitch-land .pitch{position:absolute;left:50%;top:50%;width:var(--ph);max-width:none;margin:0;transform:translate(-50%,-50%) rotate(90deg)}
   .pitch-land .pl{transform:translate(-50%,-50%) rotate(-90deg);width:30%}
@@ -1188,7 +1212,7 @@ tr.q-champ td:first-child{box-shadow:inset 4px 0 #3fd16f}tr.q-lib td:first-child
 .kit-side .kit-art svg{width:100%;height:auto;max-height:100%;max-width:230px}
 @media(max-width:740px){.kit-split{grid-template-columns:1fr!important}.kit-split>.kit-main{max-height:none}.kit-side .kit-art svg{max-width:150px}}
 @media(orientation:landscape) and (max-height:520px) and (max-width:1100px) and (min-width:600px){
-  .kit-split{grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;height:calc(100vh - 150px);min-height:120px;margin-top:0;margin-bottom:12px}
+  .kit-split{grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;height:calc(100vh - 150px - var(--mc,0px));min-height:120px;margin-top:0;margin-bottom:12px}
   .kit-split>.kit-main{max-height:none;overflow-y:auto;min-height:0;-webkit-overflow-scrolling:touch;touch-action:pan-y}
   .kit-side .kit-art svg{max-width:none;height:100%;width:auto;max-height:100%}
   .kit-side .kit-art{overflow:hidden;flex:1 1 0;height:0}
@@ -1282,7 +1306,7 @@ tr.q-champ td:first-child{box-shadow:inset 4px 0 #3fd16f}tr.q-lib td:first-child
   .pitch-land .pl-role{display:block;font-size:7.5px;line-height:1;margin-top:1px;color:#d6e2f5;font-weight:800;letter-spacing:.03em;text-shadow:0 1px 2px #000}
   .bn .bn-role{display:block;font-size:7.5px;line-height:1;color:#a9b8d3;font-weight:800;margin-top:-1px}
   /* el once y el banco entran juntos en pantalla, sin scroll dentro del panel */
-  .tactics-grid{--ph:calc(100vh - 200px)}
+  .tactics-grid{--ph:calc(100vh - 200px - var(--mc,0px))}
   .tactics-grid>.panel:first-child{padding-top:6px;padding-bottom:6px}
   .tactics-grid .bench-strip .section-row{display:none}
   .pitch-land .pl{gap:0!important}
@@ -1314,7 +1338,7 @@ tr.q-champ td:first-child{box-shadow:inset 4px 0 #3fd16f}tr.q-lib td:first-child
 }
 /* Horizontal · Tácticas: cancha un poco más grande; selectores y panel derecho más compactos */
 @media(orientation:landscape) and (max-height:520px) and (max-width:1100px) and (min-width:600px){
-  .tactics-grid{--ph:calc(100vh - 192px)}
+  .tactics-grid{--ph:calc(100vh - 192px - var(--mc,0px))}
   .tactics-grid>.panel:first-child{padding-top:4px;padding-bottom:4px}
   .tactics-grid>.panel:first-child .section-row{margin-bottom:2px;min-height:0;flex:0 0 auto}
   .tactics-grid>.panel:first-child .section-row .btn{padding:2px 9px;min-height:20px;font-size:10.5px}
@@ -1339,7 +1363,7 @@ tr.q-champ td:first-child{box-shadow:inset 4px 0 #3fd16f}tr.q-lib td:first-child
 
 /* Celulares chicos en horizontal (600-740px): el encabezado de la cancha no se aplasta y la canchita entra completa */
 @media(orientation:landscape) and (max-height:520px) and (max-width:740px) and (min-width:600px){
-  .tactics-grid{--ph:calc(100vh - 202px)}
+  .tactics-grid{--ph:calc(100vh - 202px - var(--mc,0px))}
 }
 /* Horizontal · Tácticas: nombre y puesto no se pisan; el arquero muestra el nombre completo */
 @media(orientation:landscape) and (max-height:520px) and (max-width:1100px) and (min-width:600px){
@@ -1541,8 +1565,8 @@ tr.hum-row .team-cell .hum-sub2{color:var(--gold)!important;opacity:1!important}
 .bc-stadbg .stad-img{width:100%}
 
 .stad-main{padding:12px;background:radial-gradient(ellipse at 50% 35%,rgba(120,150,190,.18),transparent 70%),#0f1626;margin-bottom:14px}
-.stad-frame{display:flex;flex-direction:column;gap:5px;width:100%;max-width:760px;max-width:max(260px,min(760px,calc((100vh - 150px)*1.3)));max-width:max(260px,min(760px,calc((100dvh - 150px)*1.3)));margin:0 auto}
-.stad-frame .stad-img{width:100%;height:auto;max-height:calc(100dvh - 210px);object-fit:contain}
+.stad-frame{display:flex;flex-direction:column;gap:5px;width:100%;max-width:760px;max-width:max(260px,min(760px,calc((100vh - 150px - var(--mc,0px))*1.3)));max-width:max(260px,min(760px,calc((100dvh - 150px - var(--mc,0px))*1.3)));margin:0 auto}
+.stad-frame .stad-img{width:100%;height:auto;max-height:calc(100dvh - 210px - var(--mc,0px));object-fit:contain}
 .stad-frame .sf-mid{display:flex;gap:5px;align-items:stretch}
 .stad-frame .sf-img{flex:1;min-width:0;display:flex;align-items:center}
 .sf-row,.sf-col{display:flex;gap:2px;overflow:hidden}
@@ -1557,8 +1581,8 @@ tr.hum-row .team-cell .hum-sub2{color:var(--gold)!important;opacity:1!important}
 
 @media(orientation:landscape) and (max-height:520px) and (max-width:1100px) and (min-width:600px){
   .stad-main{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:center;padding:8px 12px}
-  .stad-frame{width:calc((100dvh - 190px)*1.33 + 52px);max-width:calc((100dvh - 190px)*1.33 + 52px)}
-  .stad-frame .stad-img{max-height:calc(100dvh - 240px)}
+  .stad-frame{width:calc((100dvh - 190px - var(--mc,0px))*1.33 + 52px);max-width:calc((100dvh - 190px - var(--mc,0px))*1.33 + 52px)}
+  .stad-frame .stad-img{max-height:calc(100dvh - 240px - var(--mc,0px))}
   .sf-lab{display:none}
   .sf-row{height:20px}.sf-col{width:20px}
   .stad-main .sm-r .section-row{margin-top:0!important}
@@ -11487,8 +11511,43 @@ function onBuild(worldGz,mineGz){
   try{onScoutLoad();onInboxSync();}catch(e){}
   ON.sig=onSig();
 }
+
+// ---- varios clubes: franja de clubes / lista lateral ----
+function onClubUI(){
+  try{
+    const mc=!!(ON.members&&ON.members.length>1&&ON.member);
+    document.body.classList.toggle('mc',mc);
+    const hd=document.querySelector('header');
+    let st=document.getElementById('club-strip');
+    if(mc&&!st&&hd){st=document.createElement('div');st.id='club-strip';st.setAttribute('role','tablist');st.setAttribute('aria-label','Mis clubes');hd.insertAdjacentElement('afterend',st);}
+    let sd=document.getElementById('club-side');
+    const side=document.querySelector('.sidebar');
+    if(mc&&!sd&&side){sd=document.createElement('div');sd.id='club-side';side.insertBefore(sd,side.firstChild);}
+    if(mc){
+      const cur=ON.member.team_id;
+      const tm=id=>getTeam(id)||{id,n:id,short:id.toUpperCase().slice(0,3),c1:'#888',c2:'#444'};
+      if(st)st.innerHTML=ON.members.map(m=>{const t=tm(m.team_id);return `<button class="cs-chip${m.team_id===cur?' on':''}" role="tab" aria-selected="${m.team_id===cur}" onclick="onSwitchClub('${m.team_id}')" title="${onEsc(t.n)}">${crestSVG(t)}${onEsc(t.short||t.n)}</button>`;}).join('')+(ON.members.length<3?'<button class="cs-chip cs-add" onclick="onAddClub()" aria-label="Sumar otro club" title="Sumar otro club">+</button>':'');
+      if(sd)sd.style.setProperty('--rows',Math.ceil(ON.members.length/2));
+      if(sd)sd.innerHTML='<div class="nav-label">Mis clubes</div>'+ON.members.map(m=>{const t=tm(m.team_id);return `<button class="nav-btn${m.team_id===cur?' cur':''}" onclick="onSwitchClub('${m.team_id}')">${crestSVG(t)} <span class="cn-full">${onEsc(t.n)}</span><span class="cn-short">${onEsc(t.short||t.n)}</span></button>`;}).join('')+(ON.members.length<3?'<button class="nav-btn cs-addbtn" onclick="onAddClub()"><span>+</span> <span class="cn-full">Sumar otro club</span><span class="cn-short">Sumar</span></button>':'');
+    }else{
+      if(st)st.remove();if(sd)sd.remove();
+    }
+    onClubVars();
+  }catch(e){console.error('clubui',e);}
+}
+function onClubVars(){
+  try{
+    const hd=document.querySelector('header'),st=document.getElementById('club-strip');
+    document.documentElement.style.setProperty('--hdr-h',(hd?hd.offsetHeight:60)+'px');
+    const vis=st&&getComputedStyle(st).display!=='none';
+    document.documentElement.style.setProperty('--mc',vis?st.offsetHeight+'px':'0px');
+  }catch(e){}
+}
+window.addEventListener('resize',()=>{onClubVars();});
+
 function onStartGame(){
   onHide();ON.ready=true;
+  onClubUI();
   closeModal();
   try{UI.selPlayer=null;UI.selSlot=null;}catch(e){}
   renderAll();switchView('overview');
