@@ -711,6 +711,8 @@ header::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;ba
 .hero .hc-tab{width:56px;height:44px;display:flex;align-items:center;justify-content:center;padding:0;border-radius:10px;border:1px solid var(--border);background:rgba(0,0,0,.18);color:var(--text,#fff);font:700 20px/1 inherit;cursor:pointer}
 .hero .hc-tab .club-badge{width:26px!important;height:32px!important;margin:0!important;opacity:.6}
 .hero .hc-tab svg{max-width:100%;max-height:100%}
+.hero .hc-tab{position:relative}
+.hero .hc-dot{position:absolute;top:3px;right:3px;width:12px;height:12px;border-radius:50%;background:#ffb020;border:2px solid #10162a;box-shadow:0 0 6px rgba(255,176,32,.8)}
 .hero .hc-tab.on{height:58px;border-color:rgba(var(--accent-rgb,244,199,107),.85);background:rgba(var(--accent-rgb,244,199,107),.2)}
 .hero .hc-tab.on .club-badge{width:42px!important;height:50px!important;opacity:1}
 @media(orientation:landscape) and (max-height:520px){
@@ -11521,6 +11523,7 @@ async function onLoadLeague(first){
   const pend=await sb(`/rest/v1/actions?league_id=eq.${L}&user_id=eq.${ON.sess.uid}&applied_at=is.null&order=id.asc&select=id,kind,payload`);
   ON.pending=(pend||[]).filter(a=>{const t=a.payload&&typeof a.payload==='object'&&a.payload._team;return t?t===ON.member.team_id:(ON.members.length<=1||ON.member.team_id===ON.members[0].team_id);}).map(a=>Object.assign({},a,{payload:onUnwrap(a.payload)}));
   onBuild(st[0].data_gz,hs[0].data_gz);
+  await onLoadOthers();
   ON.ver=st[0].version;ON.round=lg[0].round;ON.season=lg[0].season;
   return 'ok';
 }
@@ -11539,6 +11542,39 @@ function onBuild(worldGz,mineGz){
   ON.sig=onSig();
 }
 
+// pendientes de mis otros clubes (para el puntito de las solapas)
+async function onLoadOthers(){
+  const L=ON.member.league_id,others=ON.members.filter(m=>m.team_id!==ON.member.team_id).map(m=>m.team_id);
+  ON.others={};if(!others.length)return;
+  try{
+    const [hs,pend]=await Promise.all([
+      sb(`/rest/v1/human_state?league_id=eq.${L}&team_id=in.(${others.map(encodeURIComponent).join(',')})&select=team_id,data_gz`),
+      sb(`/rest/v1/actions?league_id=eq.${L}&user_id=eq.${ON.sess.uid}&applied_at=is.null&order=id.asc&select=id,kind,payload`)]);
+    (hs||[]).forEach(r=>{if(r.data_gz)ON.others[r.team_id]={m:JSON.parse(onGunzip(r.data_gz)),pend:(pend||[]).filter(a=>a.payload&&a.payload._team===r.team_id)};});
+  }catch(e){console.error('others',e);}
+}
+// lo que requiere una accion en otro club: ofertas sin responder, titulares de baja y contratos al final
+function onClubAlerts(team){
+  const o=ON.others&&ON.others[team];if(!o||!G)return [];
+  const out=[];
+  try{
+    const m=o.m,pend=o.pend.map(a=>({kind:a.kind,p:onUnwrap(a.payload)||{}}));
+    const answered=new Set(pend.filter(a=>a.kind==='respond_offer'||a.kind==='counter').map(a=>Number(a.p.offer)));
+    const renewed=new Set(pend.filter(a=>a.kind==='renew').map(a=>Number(a.p.pid)));
+    const lu=pend.filter(a=>a.kind==='lineup').pop(),lineup=(lu&&lu.p.lineup)||m.lineup||[];
+    const mine=id=>{const p=getPlayer(id);return p&&p.tId===team?p:null;};
+    const offers=(m.offersIn||[]).filter(x=>!x.counter&&!answered.has(x.id)&&x.expires>=G.round&&mine(x.pid)).length;
+    if(offers)out.push(offers===1?'1 oferta por responder':offers+' ofertas por responder');
+    const down=lineup.filter(id=>{const p=id!=null&&mine(id);return p&&!isAvail(p);}).length;
+    if(down)out.push(down===1?'1 titular de baja':down+' titulares de baja');
+    if(remainingRounds()<=8){
+      const exp=teamPlayers(team).filter(p=>p.contract<=1&&!p.yth&&!p.loan&&!renewed.has(p.id)).length;
+      if(exp)out.push(exp===1?'1 contrato por vencer':exp+' contratos por vencer');
+    }
+  }catch(e){console.error('alerts',e);}
+  return out;
+}
+
 // ---- varios clubes: solapas de escudos en el recuadro del Resumen (orden fijo) ----
 function onClubUI(){
   try{
@@ -11548,7 +11584,7 @@ function onClubUI(){
     if(old)old.remove();if(big)big.remove();
     const cur=ON.member.team_id,tm=id=>getTeam(id)||{id,n:id,short:id.toUpperCase().slice(0,3),c1:'#888',c2:'#444'};
     const box=document.createElement('div');box.className='hc-tabs';box.setAttribute('role','tablist');box.setAttribute('aria-label','Mis clubes');
-    box.innerHTML=ON.members.map(m=>{const t=tm(m.team_id),on=m.team_id===cur;return `<button class="hc-tab${on?' on':''}" role="tab" aria-selected="${on}" aria-label="${onEsc(t.n)}" title="${onEsc(t.n)}" onclick="onSwitchClub('${m.team_id}')">${crest(t,'hero')}</button>`;}).join('')+(ON.members.length<3?'<button class="hc-tab" onclick="onAddClub()" aria-label="Sumar otro club" title="Sumar otro club">+</button>':'');
+    box.innerHTML=ON.members.map(m=>{const t=tm(m.team_id),on=m.team_id===cur,al=on?[]:onClubAlerts(m.team_id),txt=onEsc(t.n+(al.length?': '+al.join(', '):''));return `<button class="hc-tab${on?' on':''}" role="tab" aria-selected="${on}" aria-label="${txt}" title="${txt}" onclick="onSwitchClub('${m.team_id}')">${crest(t,'hero')}${al.length?'<span class="hc-dot"></span>':''}</button>`;}).join('')+(ON.members.length<3?'<button class="hc-tab" onclick="onAddClub()" aria-label="Sumar otro club" title="Sumar otro club">+</button>':'');
     hero.appendChild(box);
   }catch(e){console.error('clubui',e);}
 }
