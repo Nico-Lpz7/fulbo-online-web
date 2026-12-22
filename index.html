@@ -706,29 +706,19 @@ body.x-bc .toast:not(.warn){display:none!important}
 header{background:linear-gradient(90deg,rgba(var(--t1-rgb,12,15,23),.22),transparent 55%),var(--hdr,rgba(12,15,23,.92));border-bottom:0;position:sticky}
 header::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:linear-gradient(90deg,var(--t1,var(--gold)) 0 50%,var(--t2,var(--gold-lo)) 50% 100%)}
 
-/* Varios clubes: franja de clubes (celular) y lista en el menu lateral (pantallas grandes) */
-:root{--mc:0px;--hdr-h:60px}
-#club-strip{display:none;position:sticky;top:var(--hdr-h);z-index:45;gap:6px;padding:5px 12px;align-items:center;background:var(--hdr,rgba(12,15,23,.95));border-bottom:1px solid var(--border);overflow-x:auto;scrollbar-width:none}
-#club-strip::-webkit-scrollbar{display:none}
-.cs-chip{display:flex;align-items:center;gap:6px;padding:5px 11px;border-radius:9px;border:1px solid var(--border);background:transparent;color:var(--muted,#9aa4b8);font:600 12px/1 inherit;font-family:inherit;white-space:nowrap;cursor:pointer;min-height:28px;line-height:1}
-.cs-chip svg{width:14px;height:16px;flex:none}
-.cs-chip.on{background:rgba(var(--accent-rgb,244,199,107),.16);border-color:rgba(var(--accent-rgb,244,199,107),.55);color:var(--text,#fff)}
-.cs-add{padding:5px 10px;font-size:15px}
-#club-side{display:none;margin:8px 0 4px}
-#club-side .nav-btn{gap:8px}
-#club-side .nav-btn.cur{background:rgba(var(--accent-rgb,244,199,107),.16);box-shadow:inset 3px 0 0 rgba(var(--accent-rgb,244,199,107),.9);color:#fff}
-#club-side .nav-btn svg{width:14px;height:16px;flex:none}
-#club-side .cn-short{display:none}
-@media(max-width:740px){body.mc #club-strip{display:flex}}
-@media(orientation:landscape) and (max-height:520px) and (max-width:1100px) and (min-width:600px){
-  #club-side{margin:4px 0;grid-column:1/-1;grid-row:span var(--rows,1);display:grid!important;grid-auto-rows:minmax(42px,auto);grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}#club-side .nav-label{display:none}
-  #club-side .nav-btn span{font-size:10px!important;font-weight:600;line-height:1.1;width:auto;height:auto;opacity:1}
-  #club-side .nav-btn{display:flex!important;flex-direction:column;gap:2px;justify-content:center;align-items:center;text-align:center;padding:6px 2px;font-size:10px;height:auto!important;min-height:42px;max-height:none;overflow:visible;margin:0}
-  #club-side .nav-btn svg{width:16px;height:18px;display:block}
-  #club-side .cs-addbtn{display:none!important}
-  #club-side .cn-full{display:none}#club-side .cn-short{display:inline}
+/* Varios clubes: tres solapas de escudos a la derecha del recuadro del Resumen */
+.hero .hc-tabs{display:flex;flex-direction:column;gap:4px;align-items:center;flex:none;margin-left:auto;position:relative;z-index:2}
+.hero .hc-tab{width:56px;height:44px;display:flex;align-items:center;justify-content:center;padding:0;border-radius:10px;border:1px solid var(--border);background:rgba(0,0,0,.18);color:var(--text,#fff);font:700 20px/1 inherit;cursor:pointer}
+.hero .hc-tab .club-badge{width:26px!important;height:32px!important;margin:0!important;opacity:.6}
+.hero .hc-tab svg{max-width:100%;max-height:100%}
+.hero .hc-tab.on{height:58px;border-color:rgba(var(--accent-rgb,244,199,107),.85);background:rgba(var(--accent-rgb,244,199,107),.2)}
+.hero .hc-tab.on .club-badge{width:42px!important;height:50px!important;opacity:1}
+@media(orientation:landscape) and (max-height:520px){
+  .hero .hc-tabs{gap:3px}
+  .hero .hc-tab{width:48px;height:40px}.hero .hc-tab .club-badge{width:24px!important;height:29px!important}
+  .hero .hc-tab.on{height:48px}.hero .hc-tab.on .club-badge{width:34px!important;height:41px!important}
 }
-@media(min-width:741px){body.mc #club-side{display:block}}
+
 .sidebar{background:var(--side,rgba(21,26,39,.78))}
 .panel{background:linear-gradient(145deg,var(--p1,rgba(25,31,46,.96)),var(--p2,rgba(18,23,35,.96)))}
 .hero{background:radial-gradient(circle at 83% 30%,rgba(var(--accent-rgb,244,199,107),.28),transparent 30%),linear-gradient(120deg,var(--hero1,#202a3e),var(--hero2,#141925));border-color:rgba(var(--accent-rgb,244,199,107),.35)}
@@ -2330,8 +2320,8 @@ const shortSurname=n=>{const parts=String(n).split(' ');return parts.length>1?pa
 const TXT={
   ko:['¡Arranca el partido! Rueda la pelota en el estadio.','Silbato inicial: comienza el encuentro.'],
   ht:['Final del primer tiempo. Los equipos se van al descanso.','Se termina la primera parte.'],
-  goalPen:[(t,p)=>`¡GOL DE PENAL! ${p} no falla desde los doce pasos y ${t} festeja.`,(t,p)=>`¡Penal convertido! ${p} la manda a un rincón y ${t} se pone en ventaja.`],
-  goalFk:[(t,p)=>`¡GOLAZO DE TIRO LIBRE! ${p} la clava en el ángulo para ${t}.`,(t,p)=>`¡Qué zurdazo… o derechazo! ${p} define de tiro libre directo para ${t}.`],
+  goalPen:[(t,p)=>`¡GOL DE PENAL! ${p} no falla desde los doce pasos y ${t} festeja.`,(t,p)=>`¡Penal convertido! ${p} la manda a un rincón y no le da chances al arquero.`],
+  goalFk:[(t,p)=>`¡GOLAZO DE TIRO LIBRE! ${p} la clava en el ángulo para ${t}.`,(t,p)=>`¡Gol de tiro libre! ${p} supera la barrera y marca para ${t}.`],
   goalCor:[(t,p,a)=>`¡Gol de ${t}! ${p} se eleva y cabecea el córner de ${a}.`,(t,p,a)=>`¡Gol de pelota parada! ${a} la pone en el área y ${p} la empuja para ${t}.`],
   goal:[
     (t,p,a)=>`¡GOOOL de ${t}! ${p} define con categoría${a?` tras el pase de ${a}`:''}.`,
@@ -2349,8 +2339,8 @@ const TXT={
     p=>`Remate de ${p} que sale desviado, cerca del palo.`,
     p=>`${p} no logra conectar bien y desperdicia la ocasión.`
   ],
-  post:[p=>`¡Al palo! ${p} estuvo a centímetros de abrir el marcador.`,p=>`¡Se salvó el arquero! La pelota pega en el travesaño tras el remate de ${p}.`],
-  yc:[(p,t)=>`Tarjeta amarilla para ${p} (${t}) por una falta táctica.`,(p,t)=>`El árbitro amonesta a ${p} (${t}).`],
+  post:[p=>`¡Al palo! ${p} estuvo a centímetros del gol.`,(p,gk)=>`¡Se salvó ${gk}! La pelota pega en el travesaño tras el remate de ${p}.`],
+  yc:[(p,t)=>`Tarjeta amarilla para ${p} (${t}) por una falta.`,(p,t)=>`El árbitro amonesta a ${p} (${t}).`],
   rc2:[(p,t)=>`¡Doble amarilla! ${p} (${t}) se va expulsado.`],
   rc:[(p,t)=>`¡Roja directa! ${p} (${t}) es expulsado por una dura infracción.`],
   inj:[(p,t)=>`${p} (${t}) queda tendido en el campo y debe salir lesionado.`],
@@ -2436,7 +2426,7 @@ function planMatchSubs(team,xi){
 }
 function leftAt(s,x){const u=s.subs.find(z=>z.slot===x.slot&&z.outId===x.p.id);return u?u.inM:Infinity;}
 function onPitchAt(s,m){
-  return s.xi.map(x=>{const sub=s.subs.find(u=>u.slot===x.slot&&u.inM<=m);return sub||x;}).filter(z=>!(s.exit.has(z.p.id)&&s.exit.get(z.p.id)<m));
+  return s.xi.map(x=>{const sub=s.subs.find(u=>u.slot===x.slot&&u.inM<=m);return sub||x;}).filter(z=>!(s.exit.has(z.p.id)&&s.exit.get(z.p.id)<=m));
 }
 function minutesOf(s,z,end){
   if(z.bench)return Math.max(1,(s.exit.has(z.p.id)?Math.min(end,s.exit.get(z.p.id)):end)-z.inM);
@@ -2503,6 +2493,30 @@ function playMatch(homeId,awayId,opts={}){
         }
       });
     }
+  });
+  // Coherencia: el que ya salió (roja, lesión o cambio) no puede volver a aparecer
+  sides.forEach(s=>{
+    const drop=(type,pid,m)=>{for(let i=events.length-1;i>=0;i--){const e=events[i];if(e.type===type&&e.pid===pid&&(m==null||e.m===m))events.splice(i,1);}};
+    s.xi.forEach(x=>{
+      const id=x.p.id,red=s.reds.find(r=>r.x.p.id===id),inj=s.injured.find(z=>z.x.p.id===id);
+      const fat=s.subs.find(u=>u.outId===id&&u.reason!=='inj');
+      let out=Infinity;
+      if(inj)out=inj.m;
+      if(fat)out=Math.min(out,fat.inM);
+      if(red){
+        if(out<=red.m){s.reds.splice(s.reds.indexOf(red),1);drop('rc',id,red.m);}
+        else{
+          out=red.m;
+          if(inj){s.injured.splice(s.injured.indexOf(inj),1);drop('inj',id,inj.m);}
+          s.subs=s.subs.filter(u=>u.outId!==id);
+        }
+      }
+      s.yellows.filter(y=>y.x.p.id===id&&y.m>=out&&!(red&&y.m===red.m)).forEach(y=>{s.yellows.splice(s.yellows.indexOf(y),1);drop('yc',id,y.m);});
+      const stillRed=s.reds.find(r=>r.x.p.id===id),stillInj=s.injured.find(z=>z.x.p.id===id);
+      if(stillRed)s.exit.set(id,stillRed.m);
+      else if(stillInj&&!s.subs.some(u=>u.outId===id))s.exit.set(id,stillInj.m);
+      else s.exit.delete(id);
+    });
   });
   // 2) Goles
   const goals=[];
@@ -2597,30 +2611,40 @@ function playMatch(homeId,awayId,opts={}){
   stats.fouls=[rand(9,18),rand(9,18)];
   stats.yellow=[sides[0].yellows.length+sides[0].reds.filter(r=>r.second).length,sides[1].yellows.length+sides[1].reds.filter(r=>r.second).length];
   stats.red=[sides[0].reds.length,sides[1].reds.length];
-  const gkOf=s=>{const g=s.xi.find(x=>x.g==='ARQ');return g?shortSurname(g.p.name):'el arquero';};
+  const gkOf=(s,m)=>{const g=onPitchAt(s,m).find(x=>x.g==='ARQ');return g?shortSurname(g.p.name):'el arquero';};
   // ocasiones
+  const shooter=(s,m)=>{const on=onPitchAt(s,m),field=on.filter(z=>z.g!=='ARQ');return wpick(field.length?field:(on.length?on:s.xi),z=>SCORER_W[z.role]);};
   [[sides[0],stH],[sides[1],stA]].forEach(([s,st])=>{
     for(let i=0;i<st.saves;i++){
-      const m=rand(3,89);const sh=wpick(s.xi,z=>SCORER_W[z.role]);
-      events.push({m,type:'save',team:s.team.id,pn:sh.p.name,t:pick(TXT.save)(shortSurname(sh.p.name),gkOf(s.opp))});
+      const m=rand(3,89);const sh=shooter(s,m);
+      events.push({m,type:'save',team:s.team.id,pn:sh.p.name,t:pick(TXT.save)(shortSurname(sh.p.name),gkOf(s.opp,m))});
     }
     const posts=Math.random()<.35?1:0;
     for(let i=0;i<Math.min(st.wide,6);i++){
-      const m=rand(3,89);const sh=wpick(s.xi,z=>SCORER_W[z.role]);
+      const m=rand(3,89);const sh=shooter(s,m);
       const isPost=i<posts;
-      events.push({m,type:isPost?'post':'wide',team:s.team.id,pn:sh.p.name,t:isPost?pick(TXT.post)(shortSurname(sh.p.name)):pick(TXT.wide)(shortSurname(sh.p.name))});
+      events.push({m,type:isPost?'post':'wide',team:s.team.id,pn:sh.p.name,t:isPost?pick(TXT.post)(shortSurname(sh.p.name),gkOf(s.opp,m)):pick(TXT.wide)(shortSurname(sh.p.name))});
     }
   });
+  // goles: cada relato agrega cómo queda el partido
+  const marc={[homeId]:0,[awayId]:0};
+  const scoreLine=()=>`${home.n} ${marc[homeId]} - ${marc[awayId]} ${away.n}`;
   goals.forEach(gl=>{
-    const tm=getTeam(gl.t);
-    events.push({m:gl.m,type:'goal',k:gl.k||null,team:gl.t,pn:gl.sc.p.name,an:gl.as?gl.as.p.name:null,pid:gl.sc.p.id,t:(gl.k==='pen'?pick(TXT.goalPen):gl.k==='fk'?pick(TXT.goalFk):gl.k==='cor'?pick(TXT.goalCor):pick(TXT.goal))(tm.n,gl.sc.p.name,gl.as?gl.as.p.name:null)});
+    const tm=getTeam(gl.t),rv=gl.t===homeId?awayId:homeId;
+    const antes=marc[gl.t]-marc[rv];marc[gl.t]++;
+    const primero=marc[homeId]+marc[awayId]===1;
+    const ctx=primero?'Se abre el marcador':antes===-1?'Lo empata':antes===0?`${tm.n} pasa a ganar`:antes>0?'Estira la ventaja':'Descuenta';
+    const txt=(gl.k==='pen'?pick(TXT.goalPen):gl.k==='fk'?pick(TXT.goalFk):gl.k==='cor'?pick(TXT.goalCor):pick(TXT.goal))(tm.n,gl.sc.p.name,gl.as?gl.as.p.name:null);
+    events.push({m:gl.m,type:'goal',k:gl.k||null,team:gl.t,pn:gl.sc.p.name,an:gl.as?gl.as.p.name:null,pid:gl.sc.p.id,t:`${txt} ${ctx}: ${scoreLine()}.`});
   });
   sides.forEach(s=>s.subs.forEach(u=>{events.push({m:u.inM,type:'sub',team:s.team.id,pn:u.p.name,on:u.outName,t:`Cambio en ${s.team.short}: entra ${u.p.name} por ${u.outName}${u.reason==='inj'?' (lesión)':' (cansancio)'}.`});}));
   events.push({m:0,type:'ko',t:pickTxt('ko')});
-  events.push({m:45,type:'ht',t:pickTxt('ht')});
-  events.push({m:end,type:'ft',t:pickTxt('ft')});
-  const ord={ko:0,ht:5,ft:9};
-  events.sort((a,b)=>a.m-b.m||(ord[a.type]??2)-(ord[b.type]??2));
+  const hh=goals.filter(g=>g.m<=45&&g.t===homeId).length,ha=goals.filter(g=>g.m<=45&&g.t===awayId).length;
+  events.push({m:45,type:'ht',t:`${pickTxt('ht')} ${home.n} ${hh} - ${ha} ${away.n}.`});
+  events.push({m:end,type:'ft',t:`${pickTxt('ft')} ${home.n} ${hg} - ${ag} ${away.n}.`});
+  const ord={ko:0,sub:1,ht:5,ft:9};
+  const ordOf=e=>e.type==='sub'&&/lesión/.test(e.t)?3:(ord[e.type]??2);
+  events.sort((a,b)=>a.m-b.m||ordOf(a)-ordOf(b));
   const luRow=x=>({n:x.p.name,pos:x.g,ro:x.role,e:x.e,id:x.p.id,r:+clamp(ratings.get(x.p.id),4,10).toFixed(1),sub:!!x.bench,m:x.inM||0,out:x.outName||null});
   const lineups={h:sides[0].all.map(luRow),a:sides[1].all.map(luRow)};
   let mvp=null;
@@ -6143,7 +6167,7 @@ const CREST_SHAPES=[
 ];
 const CREST_PATTERN={
   riv:'sashr',santelmo:'vertical',almirante:'vertical',bolivar:'solid',boc:'band',ind:'sash',rac:'vertical',san:'vertical',vel:'chevron',est:'vertical',gim:'band',
-  hur:'vertical',new:'split',ros:'vertical',lan:'sash',ban:'vertical',arg:'sash',tal:'vertical',bel:'solid',
+  hur:'vertical',new:'split',ros:'vertical',lan:'sash',ban:'vertical',arg:'sashr',tal:'vertical',bel:'solid',
   pla:'sash',def:'sash',ccsde:'vertical',riestra:'split',inst:'vertical',gimmza:'split',union:'vertical',aldo:'horizontal',
   atuc:'vertical',bar:'vertical',estrc:'vertical',indriv:'sashr',sar:'vertical',tig:'band',allboys:'horizontal',ferro:'solid',
   madryn:'vertical',chacof:'vertical',moron:'vertical',estba:'split',racingcba:'vertical',losandes:'vertical',mitre:'split',
@@ -6174,8 +6198,11 @@ const CREST_EMBLEMS=[
   c=>`<path d="M-11 12 V-2 H-8 V-8 H-5 V-4 H-2 V-9 H2 V-4 H5 V-8 H8 V-2 H11 V12 Z" fill="${c}"/><path d="M-3 12 V5 Q0 1 3 5 V12 Z" fill="none" stroke="${c==='#ffffff'?'#10162a':'#ffffff'}" stroke-width="1.4"/>`,
   c=>`<path d="M0 -12 L11 0 L0 12 L-11 0 Z" fill="${c}"/><path d="M0 -6 L5.5 0 L0 6 L-5.5 0 Z" fill="none" stroke="${c==='#ffffff'?'#10162a':'#ffffff'}" stroke-width="1.4"/>`
 ];
+// rojiblancos de rayas: fondo blanco y rayas rojas en el escudo
+const CREST_STRIPE_INV=['est','union','inst','bar','losandes','smtucuman','canuelas','paraguayo'];
 function crestInner(t){
   const c1=t.c1||'#25324a',c2=t.c2||'#e8edf5',id=String(t.id||'club');
+  const inv=CREST_STRIPE_INV.includes(id),base=inv?c2:c1,stripe=inv?c1:c2;
   const h=hashOf(id),uid='cr'+(++crestSvgCounter);
   const shapeIdx=3,shape=CREST_SHAPES[shapeIdx];
   const ink='#0c1224',inkOn1=inkFor(c1),inkOn2=inkFor(c2);
@@ -6186,8 +6213,8 @@ function crestInner(t){
   const innerClip=shape?`<path d="${shape}" transform="${sc}"/>`:`<circle cx="50" cy="58" r="46" transform="${sc}"/>`;
   const innerLine=shape?`<path d="${shape}" transform="${sc}" fill="none" stroke="${ink}" stroke-opacity=".55" stroke-width="1.6" stroke-linejoin="round"/>`:`<circle cx="50" cy="58" r="39.5" fill="none" stroke="${ink}" stroke-opacity=".55" stroke-width="1.6"/>`;
   const pt=patternOf(t);let pattern='';
-  if(pt==='vertical')pattern=Array.from({length:7},(_,i)=>i%2?`<rect x="${i*15-3}" y="0" width="15" height="120" fill="${c2}"/>`:'').join('');
-  else if(pt==='horizontal')pattern=Array.from({length:6},(_,i)=>i%2?`<rect x="0" y="${i*19-2}" width="100" height="19" fill="${c2}"/>`:'').join('');
+  if(pt==='vertical')pattern=Array.from({length:7},(_,i)=>i%2?`<rect x="${i*15-3}" y="0" width="15" height="120" fill="${stripe}"/>`:'').join('');
+  else if(pt==='horizontal')pattern=Array.from({length:6},(_,i)=>i%2?`<rect x="0" y="${i*19-2}" width="100" height="19" fill="${stripe}"/>`:'').join('');
   else if(pt==='band')pattern=`<rect x="0" y="40" width="100" height="26" fill="${c2}"/>`;
   else if(pt==='solid')pattern='';
   else if(pt==='lower')pattern=`<rect x="-10" y="62" width="120" height="70" fill="${c2}"/>`;
@@ -6206,7 +6233,7 @@ function crestInner(t){
   const mono=(t.short||t.n||'FC').toUpperCase().slice(0,4);
   const fs=mono.length>=4?10.5:mono.length===3?12.5:15;
   const ribbon=`<path d="M20 73 Q50 80 80 73 L80 88 Q50 95 20 88 Z" fill="${ink}" stroke="${c2}" stroke-width="1.4"/><text x="50" y="${86.5}" font-family="Arial Black,Arial,sans-serif" font-size="${fs}" font-weight="900" text-anchor="middle" fill="#ffffff" letter-spacing=".6">${esc(mono)}</text>`;
-  return `<defs><clipPath id="${uid}c">${innerClip}</clipPath><linearGradient id="${uid}g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".2"/></linearGradient></defs>${outerD}<g clip-path="url(#${uid}c)"><rect width="100" height="120" fill="${c1}"/>${pattern}<rect width="100" height="120" fill="url(#${uid}g)"/></g>${innerLine}`;
+  return `<defs><clipPath id="${uid}c">${innerClip}</clipPath><linearGradient id="${uid}g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".2"/></linearGradient></defs>${outerD}<g clip-path="url(#${uid}c)"><rect width="100" height="120" fill="${base}"/>${pattern}<rect width="100" height="120" fill="url(#${uid}g)"/></g>${innerLine}`;
 }
 function crestSVG(t,attrs='width="100%" height="100%"'){return `<svg viewBox="0 0 100 116" ${attrs} role="img" aria-hidden="true" focusable="false">${crestInner(t)}</svg>`;}
 function crest(t,size='table'){
@@ -11512,38 +11539,19 @@ function onBuild(worldGz,mineGz){
   ON.sig=onSig();
 }
 
-// ---- varios clubes: franja de clubes / lista lateral ----
+// ---- varios clubes: solapas de escudos en el recuadro del Resumen (orden fijo) ----
 function onClubUI(){
   try{
-    const mc=!!(ON.members&&ON.members.length>1&&ON.member);
-    document.body.classList.toggle('mc',mc);
-    const hd=document.querySelector('header');
-    let st=document.getElementById('club-strip');
-    if(mc&&!st&&hd){st=document.createElement('div');st.id='club-strip';st.setAttribute('role','tablist');st.setAttribute('aria-label','Mis clubes');hd.insertAdjacentElement('afterend',st);}
-    let sd=document.getElementById('club-side');
-    const side=document.querySelector('.sidebar');
-    if(mc&&!sd&&side){sd=document.createElement('div');sd.id='club-side';side.insertBefore(sd,side.firstChild);}
-    if(mc){
-      const cur=ON.member.team_id;
-      const tm=id=>getTeam(id)||{id,n:id,short:id.toUpperCase().slice(0,3),c1:'#888',c2:'#444'};
-      if(st)st.innerHTML=ON.members.map(m=>{const t=tm(m.team_id);return `<button class="cs-chip${m.team_id===cur?' on':''}" role="tab" aria-selected="${m.team_id===cur}" onclick="onSwitchClub('${m.team_id}')" title="${onEsc(t.n)}">${crestSVG(t)}${onEsc(t.short||t.n)}</button>`;}).join('')+(ON.members.length<3?'<button class="cs-chip cs-add" onclick="onAddClub()" aria-label="Sumar otro club" title="Sumar otro club">+</button>':'');
-      if(sd)sd.style.setProperty('--rows',Math.ceil(ON.members.length/2));
-      if(sd)sd.innerHTML='<div class="nav-label">Mis clubes</div>'+ON.members.map(m=>{const t=tm(m.team_id);return `<button class="nav-btn${m.team_id===cur?' cur':''}" onclick="onSwitchClub('${m.team_id}')">${crestSVG(t)} <span class="cn-full">${onEsc(t.n)}</span><span class="cn-short">${onEsc(t.short||t.n)}</span></button>`;}).join('')+(ON.members.length<3?'<button class="nav-btn cs-addbtn" onclick="onAddClub()"><span>+</span> <span class="cn-full">Sumar otro club</span><span class="cn-short">Sumar</span></button>':'');
-    }else{
-      if(st)st.remove();if(sd)sd.remove();
-    }
-    onClubVars();
+    if(!(ON.members&&ON.members.length>1&&ON.member))return;
+    const hero=document.querySelector('#view-overview .hero');if(!hero)return;
+    const old=hero.querySelector('.hc-tabs'),big=hero.querySelector(':scope>.club-badge');
+    if(old)old.remove();if(big)big.remove();
+    const cur=ON.member.team_id,tm=id=>getTeam(id)||{id,n:id,short:id.toUpperCase().slice(0,3),c1:'#888',c2:'#444'};
+    const box=document.createElement('div');box.className='hc-tabs';box.setAttribute('role','tablist');box.setAttribute('aria-label','Mis clubes');
+    box.innerHTML=ON.members.map(m=>{const t=tm(m.team_id),on=m.team_id===cur;return `<button class="hc-tab${on?' on':''}" role="tab" aria-selected="${on}" aria-label="${onEsc(t.n)}" title="${onEsc(t.n)}" onclick="onSwitchClub('${m.team_id}')">${crest(t,'hero')}</button>`;}).join('')+(ON.members.length<3?'<button class="hc-tab" onclick="onAddClub()" aria-label="Sumar otro club" title="Sumar otro club">+</button>':'');
+    hero.appendChild(box);
   }catch(e){console.error('clubui',e);}
 }
-function onClubVars(){
-  try{
-    const hd=document.querySelector('header'),st=document.getElementById('club-strip');
-    document.documentElement.style.setProperty('--hdr-h',(hd?hd.offsetHeight:60)+'px');
-    const vis=st&&getComputedStyle(st).display!=='none';
-    document.documentElement.style.setProperty('--mc',vis?st.offsetHeight+'px':'0px');
-  }catch(e){}
-}
-window.addEventListener('resize',()=>{onClubVars();});
 
 function onStartGame(){
   onHide();ON.ready=true;
@@ -12008,6 +12016,7 @@ function onCutInfo(){
 const _onRenderOverview=renderOverview;
 renderOverview=function(){
   _onRenderOverview.apply(this,arguments);
+  onClubUI();
   // "Próximo partido": en cada corte se muestra solo lo que se juega en ese corte (copa o liga), nunca los dos juntos
   try{
     const el0=document.getElementById('view-overview'),i0=onCutInfo();
