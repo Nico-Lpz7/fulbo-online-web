@@ -1785,7 +1785,7 @@ FORMATIONS.forEach(f=>{
   FORMATION_ROWS[f].forEach(([y,roles])=>roles.forEach((r,i)=>{list.push({role:r,x:(i+1)/(roles.length+1)*100,y});cnt[ROLE_GROUP[r]]++;}));
   SLOT_LIST[f]=list;FORMATION_SLOTS[f]=cnt;
 });
-const FORMATION_MOD = {'4-3-3':{att:2,def:-1.5},'4-4-2':{att:0,def:0},'4-3-1-2':{att:1,def:-.6},'4-2-3-1':{att:.6,def:.3},'4-5-1':{att:-1,def:1.3},'3-5-2':{att:1.2,def:-.9},'3-4-3':{att:2.5,def:-2.4},'5-3-2':{att:-.4,def:.8},'5-4-1':{att:-1.6,def:1.8}};
+const FORMATION_MOD = {'4-3-3':{att:2.8,def:-.7},'4-4-2':{att:0,def:0},'4-3-1-2':{att:1.1,def:-.5},'4-2-3-1':{att:-.8,def:-1.1},'4-5-1':{att:-1.8,def:.5},'3-5-2':{att:1.3,def:-.8},'3-4-3':{att:3.8,def:-1.1},'5-3-2':{att:0,def:1.2},'5-4-1':{att:-2.2,def:1.2}};
 const MENTALITIES = {xdef:{label:'Muy defensiva',att:-3.5,def:3.8},def:{label:'Defensiva',att:-2,def:2.4},bal:{label:'Equilibrada',att:0,def:0},att:{label:'Ofensiva',att:2.4,def:-2},xatt:{label:'Muy ofensiva',att:4,def:-3.5}};
 const STYLES = {
   bal:{label:'Equilibrado',desc:'Sin una idea marcada: se adapta al partido.'},
@@ -2039,7 +2039,7 @@ function xiRatings(xi,team){
 }
 function pressMods(team){
   const p=team.pressing||'mid';
-  return p==='high'?{att:.7,def:-.3,fat:1.35,cards:.35}:p==='low'?{att:-.5,def:.5,fat:.8,cards:-.25}:{att:0,def:0,fat:1,cards:0};
+  return p==='high'?{att:.55,def:-.55,fat:1.35,cards:.35}:p==='low'?{att:-.55,def:.55,fat:.8,cards:-.25}:{att:0,def:0,fat:1,cards:0};
 }
 function avgRoles(xi,roles,fallback){
   const l=xi.filter(x=>roles.includes(x.role));
@@ -2074,10 +2074,13 @@ function styleEffects(team,xi,rt,opp,oppRt){
     if(back3)fx.att+=2.6;if(back5)fx.att-=2.2;
     if(block)fx.att+=.8;
   }
+  const sb=STYLE_BASE[st]||0;fx.att+=sb;fx.def+=sb;
   return fx;
 }
 // Cruces de sistema, mentalidad y presión: el planteo correcto contra ESTE rival suma; el equivocado resta.
-const TAC_GAIN=1.2;   // premio al usuario por plantear bien según la diferencia de nivel (los técnicos de IA mantienen .5)
+const TAC_GAIN=.6;    // premio al usuario por plantear bien según la diferencia de nivel (los técnicos de IA mantienen .5)
+// ajuste de equilibrio: ningún estilo gana por sí solo, deciden el plantel y el cruce
+const STYLE_BASE={bal:.5,pos:.1,ctr:-.9,dir:.3,wng:0};
 function tacticMatchup(team,rt,opp,oppRt){
   const out={att:0,def:0};
   const F=FORMATION_SLOTS[team.formation]||FORMATION_SLOTS['4-4-2'],O=FORMATION_SLOTS[opp.formation]||FORMATION_SLOTS['4-4-2'];
@@ -2094,16 +2097,19 @@ function tacticMatchup(team,rt,opp,oppRt){
   if(F.DEF<=3&&O.DEL>=3)out.def-=.8;
   // 4) Presión: rinde contra equipos que salen jugando y se diluye contra el pelotazo.
   const pr=team.pressing||'mid',os=opp.style||'bal';
-  if(pr==='high'){if(os==='pos'){out.att+=1.2;out.def+=.8;}else if(os==='dir'){out.def-=1.2;}}
-  if(pr==='low'&&os==='pos'){out.def-=.8;}
+  if(pr==='high'){if(os==='pos'){out.att+=1.2;out.def+=.8;}else if(os==='dir'){out.def-=1.2;}else if(os==='ctr'){out.def-=1;}}
+  if(pr==='low'){if(os==='pos'){out.att-=.4;out.def-=.8;}else if(os==='dir'){out.def+=1;}else if(os==='ctr'){out.def+=.9;}}
   return out;
 }
+// Peso de la diferencia de nivel entre los dos onces (1 = entera): más bajo = más batacazos.
+const QUAL_K=.7;
+const qualAdj=(rt,ort)=>-(rt.ovr-ort.ovr)*(1-QUAL_K)/2;
 // Ratings finales de un equipo en un partido (incluye estilo, cruces y presión).
 function matchRatings(team,xi,opp,xiOpp){
   const rt=xiRatings(xi,team),ort=xiRatings(xiOpp,opp);
   const fx=styleEffects(team,xi,rt,opp,ort),pm=pressMods(team),tm=tacticMatchup(team,rt,opp,ort);
-  const cap=setPieceTakers(team.id,xi).cap,cb=cap?clamp((attrOr(cap.p,'lid',60)-60)/50,-.25,.7)*.6:0,spb=spTeamBonus(team.id,xi);
-  return {att:rt.att+fx.att+pm.att+cb+spb*6+tm.att,def:rt.def+fx.def+pm.def+cb+tm.def,ovr:rt.ovr,poss:fx.poss,fat:pm.fat,cards:pm.cards};
+  const cap=setPieceTakers(team.id,xi).cap,cb=cap?clamp((attrOr(cap.p,'lid',60)-60)/50,-.25,.7)*.6:0,spb=spTeamBonus(team.id,xi),q=qualAdj(rt,ort);
+  return {att:rt.att+fx.att+pm.att+cb+spb*6+tm.att+q,def:rt.def+fx.def+pm.def+cb+tm.def+q,ovr:rt.ovr,poss:fx.poss,fat:pm.fat,cards:pm.cards};
 }
 function teamStrength(teamId){
   const t=getTeam(teamId);if(!t)return 60;
@@ -8406,7 +8412,8 @@ function planRatings(team,cfg,xi,opp,oppXi){
   try{
     const rt=xiRatings(xi,team),ort=xiRatings(oppXi,opp);
     const fx=styleEffects(team,xi,rt,opp,ort),pm=pressMods(team),tm=tacticMatchup(team,rt,opp,ort);
-    return {att:rt.att+fx.att+pm.att+tm.att,def:rt.def+fx.def+pm.def+tm.def,rt,ort};
+    const q=qualAdj(rt,ort);
+    return {att:rt.att+fx.att+pm.att+tm.att+q,def:rt.def+fx.def+pm.def+tm.def+q,rt,ort};
   }finally{Object.assign(team,keep);}
 }
 // Diferencia esperada de goles (a favor menos en contra) de un planteo contra el planteo actual del rival.
