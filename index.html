@@ -5154,6 +5154,7 @@ function applyAction(teamId,kind,pl){
   if(!isHumanId(teamId))return {ok:false,why:'No sos un manager de esta liga.'};
   try{
     switch(kind){
+      case 'move':return actionMove(teamId,pl);
       case 'lineup':return actionLineup(teamId,pl);
       case 'auto_lineup':return actionAutoLineup(teamId);
       case 'bid':return placeBid(teamId,pl.pid,pl.amount,pl.wage,pl.years);
@@ -11526,6 +11527,15 @@ async function onLoadLeague(first){
     sb(`/rest/v1/human_state?league_id=eq.${L}&team_id=eq.${T}&select=data_gz`)]);
   if(lg&&lg[0]){ON.next=lg[0].next_tick;ON.leagueName=lg[0].name;}
   try{const ms=await sb(`/rest/v1/members?league_id=eq.${L}&select=team_id,display_name`);ON.names={};(ms||[]).forEach(m=>{ON.names[m.team_id]=m.display_name;});}catch(e){ON.names=ON.names||{};}
+  if(st.length&&!hs.length){ // cambie de club al empezar la temporada: busco el nuevo
+    const mine=await sb(`/rest/v1/members?user_id=eq.${ON.sess.uid}&league_id=eq.${L}&select=league_id,team_id,display_name,joined_at&order=joined_at.asc`);
+    if(mine&&mine.length&&!mine.some(m=>m.team_id===ON.member.team_id)){
+      const old=ON.members.map(m=>m.team_id);ON.members=mine.slice(-3);
+      ON.member=ON.members.find(m=>!old.includes(m.team_id))||ON.members[0];onLS('fo_active_'+L,ON.member.team_id);
+      toast('Ahora dirigís '+onClubName(ON.member.team_id)+'.');
+      return onLoadLeague(first);
+    }
+  }
   if(!st.length||!st[0].data_gz||!hs.length||!hs[0].data_gz)return 'wait';
   const pend=await sb(`/rest/v1/actions?league_id=eq.${L}&user_id=eq.${ON.sess.uid}&applied_at=is.null&order=id.asc&select=id,kind,payload`);
   ON.pending=(pend||[]).filter(a=>{const t=a.payload&&typeof a.payload==='object'&&a.payload._team;return t?t===ON.member.team_id:(ON.members.length<=1||ON.member.team_id===ON.members[0].team_id);}).map(a=>Object.assign({},a,{payload:onUnwrap(a.payload)}));
@@ -11547,6 +11557,56 @@ function onBuild(worldGz,mineGz){
   finally{ON.replay=false;}
   try{onScoutLoad();onInboxSync();}catch(e){}
   ON.sig=onSig();
+}
+
+function actionMove(teamId,pl){
+  if(!G.seasonFinished)return {ok:false,why:'El cambio de club se pide cuando termina la temporada.'};
+  const to=pl&&pl.to?String(pl.to):null;
+  const rest=(G.moves||[]).filter(m=>m.from!==teamId);
+  if(!to||to===teamId){G.moves=rest;return {ok:true};}
+  const t=getTeam(to);
+  if(!t||t.foreign)return {ok:false,why:'Ese club no se puede elegir.'};
+  if(isHumanId(to))return {ok:false,why:'Ese club ya tiene manager.'};
+  if(rest.some(m=>m.to===to))return {ok:false,why:'Otro manager pidió ese club antes.'};
+  rest.push({from:teamId,to});G.moves=rest;return {ok:true};
+}
+// ---- fin de temporada: resumen y cambio de club ----
+function onMoveReq(){return (G.moves||[]).find(m=>m.from===G.userTeamId)||null;}
+function onSeasonPanel(){
+  try{
+    const v=document.getElementById('view-overview');if(!v)return;
+    const old=v.querySelector('.season-panel');if(old)old.remove();
+    if(!(ON.ready&&G&&G.seasonFinished))return;
+    const hero=v.querySelector(':scope>.hero');if(!hero)return;
+    const req=onMoveReq();
+    hero.insertAdjacentHTML('afterend',`<div class="panel season-panel"><div style="font-weight:800;font-size:17px;margin-bottom:6px">🏁 Terminó la temporada ${G.season}</div>
+      <p>${req?'Pediste pasar a <strong>'+onEsc(onClubName(req.to))+'</strong>. El cambio se hace cuando arranque la temporada nueva.':'Antes de que arranque la temporada nueva podés seguir en tu club o pasarte a cualquier club libre.'}</p>
+      <div class="on-row" style="flex-wrap:wrap;gap:8px"><button class="btn btn-primary" onclick="onSeasonSummary()">Ver resumen</button><button class="btn" onclick="onMoveScreen()">${req?'Cambiar el pedido':'Elegir club'}</button></div></div>`);
+  }catch(e){console.error('season',e);}
+}
+function onSeasonSummary(){
+  const S=G.seasonSummary;if(!S){openModal('Fin de temporada','<p>El resumen todavía no está disponible.</p>',[{label:'Cerrar',action:closeModal}]);return;}
+  const nm=id=>onEsc(onClubName(id));
+  const mine=ON.members.map(m=>m.team_id);
+  const hum=S.humans.map((h,i)=>`<tr><td>${i===0?'🏅 ':''}${onEsc(ON.names[h.team]||'—')}</td><td>${mine.includes(h.team)?'<strong>'+nm(h.team)+'</strong>':nm(h.team)}</td><td>${h.pos}º ${onEsc(divShort(h.div))}${h.up?' ▲':h.down?' ▼':''}</td></tr>`).join('');
+  const champs=S.champs.map(c=>`<div><strong>${onEsc(divLabel(c.d))}:</strong> ${nm(c.team)}</div>`).join('');
+  const cups=[['Copa Argentina',G.cup],['Libertadores',G.lib],['Sudamericana',G.sud]].filter(x=>x[1]&&x[1].champion).map(x=>`<div><strong>${x[0]}:</strong> ${nm(x[1].champion)}</div>`).join('');
+  const scorers=S.scorers.filter(s=>s.list.length).map(s=>`<div style="margin-bottom:8px"><strong>${onEsc(divLabel(s.d))}</strong>${s.list.map(p=>`<div class="small">${onEsc(p.n)} (${onEsc(p.t)}) · ${p.g} goles</div>`).join('')}</div>`).join('');
+  openModal('Temporada '+S.season,`<h4>Ustedes</h4><div class="table-wrap"><table class="st-table"><thead><tr><th>Manager</th><th>Club</th><th>Puesto</th></tr></thead><tbody>${hum}</tbody></table></div>
+    <h4>Campeones</h4>${champs}${cups}
+    <h4>Ascensos y descensos</h4><p class="small"><strong>▲ Suben:</strong> ${S.up.map(nm).join(', ')||'—'}</p><p class="small"><strong>▼ Bajan:</strong> ${S.down.map(nm).join(', ')||'—'}</p>
+    <h4>Goleadores</h4>${scorers}`,[{label:'Elegir club',primary:true,action:()=>{closeModal();onMoveScreen();}},{label:'Cerrar',action:closeModal}]);
+}
+function onMoveScreen(){
+  if(!G.seasonFinished){toast('El cambio de club se pide cuando termina la temporada.');return;}
+  const me=G.userTeamId,req=onMoveReq(),mv=G.pendingMoves||{},next=t=>(mv.div&&mv.div[t.id])||t.division;
+  const taken=id=>ON.names[id]||((G.moves||[]).some(m=>m.to===id&&m.from!==me)?'pedido':null);
+  const opts=[1,2,3,4].map(d=>{const l=G.teams.filter(t=>!t.foreign&&next(t)===d&&t.id!==me).sort((a,b)=>a.n.localeCompare(b.n));
+    return l.length?`<optgroup label="${onEsc(divLabel(d))}">${l.map(t=>`<option value="${onEsc(t.id)}" ${taken(t.id)?'disabled':''} ${req&&req.to===t.id?'selected':''}>${onEsc(t.n)}${taken(t.id)?' — no disponible':''}</option>`).join('')}</optgroup>`:'';}).join('');
+  openModal('Elegir club',`<p>Hoy dirigís <strong>${onEsc(onClubName(me))}</strong>. Podés pedir cualquier club libre; si dos piden el mismo, se lo queda el primero.</p>
+    <select id="on-move" class="form-control"><option value="">Seguir en mi club</option>${opts}</select>
+    <p class="small text-muted" style="margin-top:10px">El club nuevo tiene su propia plata y su plantel. Te llevás tu nombre, tu reputación y tus mensajes. La división que se muestra es la de la temporada que viene.</p>`,
+    [{label:'Confirmar',primary:true,action:()=>{const to=(document.getElementById('on-move')||{}).value||null;closeModal();onAct('move',{to},to?'Pedido enviado. Se confirma en el próximo corte.':'Seguís en tu club.');}},{label:'Cancelar',action:closeModal}]);
 }
 
 // pendientes de mis otros clubes (para el puntito de las solapas)
@@ -11632,12 +11692,14 @@ async function onPoll(manual){
     }
     const lg=await sb(`/rest/v1/leagues?id=eq.${ON.member.league_id}&select=season,round,next_tick`);
     if(!lg.length)return;
+    const cut=!!ON.next&&ON.next!==lg[0].next_tick&&G.seasonFinished; // en el receso la fecha no cambia: recargo en cada corte
     ON.next=lg[0].next_tick;
-    if(lg[0].round!==ON.round||lg[0].season!==ON.season){
+    const moved=lg[0].round!==ON.round||lg[0].season!==ON.season;
+    if(moved||cut){
       ON.busy=true;const prevRound=ON.round;
       try{
         const r=await onLoadLeague(false);
-        if(r==='ok'){closeModal();ON.ready=true;renderAll();onAfterTick(prevRound);}
+        if(r==='ok'){closeModal();ON.ready=true;renderAll();if(moved)onAfterTick(prevRound);}
       }finally{ON.busy=false;}
     }else if(manual)toast('Ya estás al día.');
     onLabels();
@@ -12060,6 +12122,7 @@ const _onRenderOverview=renderOverview;
 renderOverview=function(){
   _onRenderOverview.apply(this,arguments);
   onClubUI();
+  onSeasonPanel();
   // "Próximo partido": en cada corte se muestra solo lo que se juega en ese corte (copa o liga), nunca los dos juntos
   try{
     const el0=document.getElementById('view-overview'),i0=onCutInfo();
