@@ -1543,6 +1543,8 @@ tr.hum-row .team-cell .hum-sub2{color:var(--gold)!important;opacity:1!important}
 .cal-ev .cal-ev-k{white-space:nowrap}
 .cal-e.k-C{background:rgba(245,185,66,.26);color:#ffe7b0}.cal-legend .k-C i{background:#f5b942}.cal-ev.k-C .cal-ev-k{background:rgba(245,185,66,.34)}.cal-ev.k-C{border-left-color:#f5b942}
 
+.cal-e.k-M{background:rgba(236,72,153,.28);color:#ffd3ea}.cal-legend .k-M i{background:#ec4899}.cal-ev.k-M .cal-ev-k{background:rgba(236,72,153,.34)}.cal-ev.k-M{border-left:3px solid #ec4899;padding-left:6px}
+
 /* Estadios ilustrados (se tiñen con los colores del club) */
 .stad-img{display:block;width:100%;height:auto;image-rendering:auto}
 .stad-img:not([data-ok]){aspect-ratio:4/3;visibility:hidden}
@@ -7759,10 +7761,11 @@ renderAll=function(){_renderAllMobile();mobilePostRender();};
 // ---------------------------------------------------------------------------
 const CAL_MES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 const CAL_DIA=['dom','lun','mar','mié','jue','vie','sáb'];
-const CAL_KLAB={L:'LIGA',C:'C.ARG',B:'LIB',S:'SUD',I:'INT',A:'AMIS',P:'ASC'};
-const CAL_KFULL={L:'LIGA',C:'COPA ARGENTINA',B:'LIBERTADORES',S:'SUDAMERICANA',I:'INTERNACIONAL',A:'AMISTOSO',P:'ASCENSO'};
+const CAL_KLAB={M:'AMIG',L:'LIGA',C:'C.ARG',B:'LIB',S:'SUD',I:'INT',A:'AMIS',P:'ASC'};
+const CAL_KFULL={M:'TORNEO DE MANAGERS',L:'LIGA',C:'COPA ARGENTINA',B:'LIBERTADORES',S:'SUDAMERICANA',I:'INTERNACIONAL',A:'AMISTOSO',P:'ASCENSO'};
 // Cada competición tiene su propio color y etiqueta (las copas internacionales se separan por torneo)
 function calKey(e){
+  if(/^Torneo de managers/.test(e.t||''))return 'M';
   if(e.k!=='I')return e.k;
   const x=String((e.c||'')+' '+(e.t||'')).toUpperCase();
   if(/LIBERTADORES/.test(x)&&!/SUPERCOPA/.test(x))return 'B';
@@ -8051,7 +8054,7 @@ function calRenderPanel(){
   if(v.querySelector('.cal-wrap'))return;
   const head=v.querySelector('.page-head');if(!head)return;
   const wrap=document.createElement('div');wrap.className='cal-wrap';
-  wrap.innerHTML=`<div class="panel cal-main">${calMonthHTML()}<div class="cal-legend small text-muted"><span class="k-L"><i></i>Liga</span><span class="k-C"><i></i>Copa Argentina</span><span class="k-B"><i></i>Libertadores</span><span class="k-S"><i></i>Sudamericana</span><span class="k-I"><i></i>Supercopas / Intercontinental</span><span class="k-A"><i></i>Amistoso</span><span class="k-P"><i></i>Ascenso</span></div></div><div class="panel cal-side">${calDetailHTML()}${calUpcomingHTML()}</div>`;
+  wrap.innerHTML=`<div class="panel cal-main">${calMonthHTML()}<div class="cal-legend small text-muted"><span class="k-L"><i></i>Liga</span><span class="k-C"><i></i>Copa Argentina</span><span class="k-M"><i></i>Torneo de managers</span><span class="k-B"><i></i>Libertadores</span><span class="k-S"><i></i>Sudamericana</span><span class="k-I"><i></i>Supercopas / Intercontinental</span><span class="k-A"><i></i>Amistoso</span><span class="k-P"><i></i>Ascenso</span></div></div><div class="panel cal-side">${calDetailHTML()}${calUpcomingHTML()}</div>`;
   head.after(wrap);
 }
 const _calRenderCalendar=renderCalendar;
