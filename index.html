@@ -6440,6 +6440,7 @@ function roundExtras(){
   if(sudDueThisRound(r)){const sn=sudUserNext();if(sn)out.push({label:'Copa Sudamericana · '+sn.phase.name,opp:getTeam(sn.opp)});}
   if(cupDueThisRound(r)){const m=userCupMatch();if(m){const opp=getTeam(m.home===G.userTeamId?m.away:m.home);out.push({label:'Copa Argentina · '+CUP_STAGES[G.cup.stage],opp});}}
   if(intlDueThisRound(r)){const opp=getTeam(G.intl.opps[G.intl.stage]);out.push({label:INTL_COMP[G.intl.comp].name+' · '+INTL_STAGES[G.intl.stage],opp});}
+  if(torDue(r)){const d=torPairs(G.tor),m=d.pairs.find(x=>x.includes(G.userTeamId));if(m)out.push({label:'Torneo de managers · '+d.name,opp:getTeam(m[0]===G.userTeamId?m[1]:m[0])});}
   return out;
 }
 
@@ -6452,7 +6453,7 @@ function renderOverview(){
   const b=G.board,conf=Math.round(b.conf);
   const xi=resolvedXI(t.id),rt=xiRatings(xi,t);
   const heroBtn=G.seasonFinished?'🏆 Comenzar temporada siguiente':G.pre?preHeroLabel():'▶ Jugar Partido';
-  const extrasHTML=extras.map(x=>`<div class="extra-match"><span class="badge badge-avg">COPA</span><span class="extra-label">${esc(x.label)}</span><span class="extra-opp">${crest(x.opp,'goal')} ${esc(x.opp.n)}</span><button class="btn btn-sm btn-ghost" onclick="openAnalyst('${x.opp.id}')" title="Informe del rival">🔎</button></div>`).join('');
+  const extrasHTML=extras.map(x=>`<div class="extra-match"><span class="badge badge-avg">${/^Torneo/.test(x.label)?'AMIGOS':'COPA'}</span><span class="extra-label">${esc(x.label)}</span><span class="extra-opp">${crest(x.opp,'goal')} ${esc(x.opp.n)}</span><button class="btn btn-sm btn-ghost" onclick="openAnalyst('${x.opp.id}')" title="Informe del rival">🔎</button></div>`).join('');
   document.getElementById('view-overview').innerHTML=`<div class="hero"><div class="hero-content"><div class="eyebrow">Tu carrera · Temporada ${G.season}</div><h2>${esc(t.n)}</h2><p>Vas <strong>${pos}º</strong> con ${t.points} puntos · Fuerza del once <strong>${Math.round(rt.ovr)}/100</strong> · Confianza de la dirigencia <strong>${conf}/100</strong></p><div class="hero-actions"><button class="btn btn-primary" onclick="advanceRound()">${heroBtn}</button><button class="btn" onclick="switchView('squad')">Armar el equipo →</button></div></div>${crest(t,'hero')}</div>
  <div class="grid grid-4" style="margin-bottom:14px">${statCard('Posición en liga',`#${pos}`,'🏆',isL?`Zona ${t.pz||'A'} · ${t.points} pts · anual #${apos}`:`${t.points} puntos acumulados`)}${statCard('Fuerza del once',`${Math.round(rt.ovr)}/100`,'⚡',`Ataque ${Math.round(rt.att)} · Defensa ${Math.round(rt.def)}`)}${statCard('Presupuesto',compactMoney(t.budget),'＄',t.budget<0?'Balance en rojo':'Caja disponible')}${statCard('Partidos jugados',`${playedTot}/${roundsTot}`,'📅',`${t.wins} victorias · ${t.draws} empates · plantel ${myRoster.length} (media ${avg})`)}</div>
  <div class="grid grid-2">${G.pre?preseasonPanelHTML():''}<div class="panel"${G.pre?' style="display:none"':''}><div class="section-row"><h3>Próximo partido</h3><span class="badge badge-neutral">${isL?esc(ligaRoundLabel(Math.min(G.round,rounds))):'Fecha '+Math.min(G.round,rounds)}</span></div>${midweekPending(G.round)?'<div class="small text-muted" style="margin-bottom:6px">Primero, el partido de mitad de semana:</div>'+extrasHTML+'<div class="small text-muted" style="margin:10px 0 6px">Después, la liga:</div>':''}${promoActive()?promoNextHTML():next?fixtureCard(next):`<div class="empty">${G.seasonFinished?'Temporada finalizada.':isL&&ligaTournamentOf(G.round)&&ligaTournamentOf(G.round).phase==='po'?'Tu equipo no juega esta instancia.':'Tu equipo queda libre en esta fecha.'}</div>`}${midweekPending(G.round)?'':extrasHTML}${promoActive()?'':analystBtnHTML()}<div class="divider"></div><div class="section-row"><h3>Últimos resultados</h3><button class="btn btn-ghost btn-sm" onclick="switchView('calendar')">Calendario →</button></div>${recent.length?`<div class="fixture-list">${recent.slice(0,3).map(fixtureCard).join('')}</div>`:`<div class="empty">Todavía no hay resultados. Jugá la primera fecha para comenzar.</div>`}</div>
@@ -7843,6 +7844,7 @@ function calAllEvents(){
       if(x&&x.phase==='po'&&!(G.fixtures||[]).some(f=>f.round===r&&(f.home===u||f.away===u)))out.push({d:calRoundDate(r),k:'L',t:ligaRoundLabel(r),o:null,soft:true});
     }
   }
+  try{out.push(...torCalEvents());}catch(e){}
   // Jugados fuera de la liga
   (G.cal||[]).forEach(e=>out.push(Object.assign({},e)));
   if(G.unemployed||G.seasonFinished)return out;
@@ -11609,6 +11611,43 @@ function onMoveScreen(){
     [{label:'Confirmar',primary:true,action:()=>{const to=(document.getElementById('on-move')||{}).value||null;closeModal();onAct('move',{to},to?'Pedido enviado. Se confirma en el próximo corte.':'Seguís en tu club.');}},{label:'Cancelar',action:closeModal}]);
 }
 
+const TOR_WINDOWS={mid:[12,14,17,19],end:[29,32,36,37]};
+const torRounds=n=>Math.min(4,Math.ceil(Math.log2(n)));
+const torStageName=n=>n<=2?'Final':n<=4?'Semifinal':n<=8?'Cuartos de final':'Octavos de final';
+function torPairs(T){const size=1<<(T.dates.length-T.stage),n=T.alive.length-size/2,p=[];for(let i=0;i<n;i++)p.push([T.alive[2*i],T.alive[2*i+1]]);return {name:torStageName(size),pairs:p,byes:T.alive.slice(2*n)};}
+function torDue(r){const T=G.tor;return !!(T&&!T.champion&&T.season===G.season&&T.dates[T.stage]===r);}
+// Torneo de managers: panel en Resumen
+function torReplay(i){const R=G.tor&&G.tor.rounds.slice(-1)[0],m=R&&R.matches[i];if(!m||!m.rec)return;
+  openBroadcast(Object.assign(recFromCup(m,0),{comp:'TORNEO DE MANAGERS',kicker:R.name.toUpperCase()}),{instant:true,queue:[]});}
+function onTorPanel(){
+  const v=document.querySelector('#view-overview')||document.querySelector('.view.active');if(!v)return;
+  v.querySelectorAll('.tor-panel').forEach(x=>x.remove());
+  const T=G.tor&&G.tor.season===G.season?G.tor:null;
+  const next=Object.values(TOR_WINDOWS).find(w=>w[0]>G.round);
+  if(!T&&(G.seasonFinished||!next))return;
+  const nm=id=>(getTeam(id)||{}).n||'—';
+  let h='<div style="font-weight:800;font-size:15px;margin-bottom:6px">🏆 Torneo de managers</div>';
+  if(!T)h+=`<div style="font-size:13px;opacity:.8">Se sortea en las fechas ${next.join(', ')} (la cantidad de rondas depende de los anotados). Cada ronda tiene su propio corte, como la Copa. Mano a mano y penales; no deja lesiones ni tarjetas.</div>`;
+  else{
+    T.rounds.forEach((R,ri)=>{const last=ri===T.rounds.length-1;
+      h+=`<div style="font-size:12px;font-weight:700;opacity:.75;margin-top:6px">${R.name} · fecha ${R.round}</div>`;
+      R.matches.forEach((m,i)=>{h+=`<div style="display:flex;justify-content:space-between;gap:8px;font-size:13px;padding:3px 0"><span>${nm(m.home)} <b>${m.hg}-${m.ag}</b> ${nm(m.away)}${m.pens?` (pen. ${m.pens[0]}-${m.pens[1]})`:''}</span>${last&&m.rec?`<button class="btn" onclick="torReplay(${i})">Ver</button>`:''}</div>`;});
+      if(R.byes.length)h+=`<div style="font-size:12px;opacity:.7">Pasan libres: ${R.byes.map(nm).join(', ')}</div>`;});
+    if(T.champion)h+=`<div style="font-weight:800;margin-top:6px">Campeón: ${nm(T.champion)}</div>`;
+    else{const d=torPairs(T);h+=`<div style="font-size:12px;font-weight:700;margin-top:6px">Próximo: ${d.name} · fecha ${T.dates[T.stage]}</div>`+d.pairs.map(([a,b])=>`<div style="font-size:13px">${nm(a)} vs ${nm(b)}</div>`).join('')+(d.byes.length?`<div style="font-size:12px;opacity:.7">Pasan libres: ${d.byes.map(nm).join(', ')}</div>`:'');}
+  }
+  const d=document.createElement('div');d.className='panel tor-panel';d.style.marginTop='12px';d.innerHTML=h;v.appendChild(d);
+}
+// calendario: cruces del torneo (jugados y por jugar)
+function torCalEvents(){
+  const out=[],u=G.userTeamId,T=G.tor&&G.tor.season===G.season?G.tor:null;if(G.unemployed)return out;
+  if(!T){const w=Object.values(TOR_WINDOWS).find(x=>x[0]>G.round);if(w&&!G.seasonFinished)out.push({d:calMidDate(w[0]),k:'C',t:'Torneo de managers (sorteo)',o:null,soft:true});return out;}
+  T.rounds.forEach(R=>R.matches.forEach(m=>{if(m.home!==u&&m.away!==u)return;const home=m.home===u,gf=home?m.hg:m.ag,ga=home?m.ag:m.hg;
+    out.push({d:calMidDate(R.round),k:'C',t:'Torneo de managers · '+R.name,o:calOppName(home?m.away:m.home),home,sc:gf+'-'+ga,r:m.winner===u?'G':'P'});}));
+  if(!T.champion&&!G.seasonFinished&&T.alive.includes(u)){const d=torPairs(T),p=d.pairs.find(x=>x.includes(u));
+    if(p)out.push({d:calMidDate(T.dates[T.stage]),k:'C',t:'Torneo de managers · '+d.name,o:calOppName(p[0]===u?p[1]:p[0]),home:p[0]===u});}
+  return out;
+}
 // pendientes de mis otros clubes (para el puntito de las solapas)
 async function onLoadOthers(){
   const L=ON.member.league_id,others=ON.members.filter(m=>m.team_id!==ON.member.team_id).map(m=>m.team_id);
@@ -11870,6 +11909,7 @@ function onMyPlayed(){
   try{(G.intl&&G.intl.results||[]).forEach((r,i)=>{if(r.rec&&r.rec.events)out.push({id:'I:'+S+':'+i+':'+r.stage+':'+r.opp,rec:()=>recFromIntl(r)});});}catch(e){}
   ['lib','sud'].forEach(k=>{try{((G[k]&&G[k].user)||[]).forEach(m=>{if(m.rec&&m.rec.events)out.push({id:'K:'+k+':'+S+':'+m.label+':'+m.home+':'+m.away,rec:()=>recFromLibRes(m)});});}catch(e){}});
   try{(G.cup&&G.cup.rounds||[]).forEach((r,ri)=>(r.matches||[]).forEach((m,mi)=>{if((m.home===me||m.away===me)&&m.rec&&m.rec.events)out.push({id:'C:'+S+':'+ri+':'+mi,rec:()=>recFromCup(m,r.stage)});}));}catch(e){}
+  try{(G.tor&&G.tor.season===S&&G.tor.rounds||[]).forEach(R=>R.matches.forEach(m=>{if((m.home===me||m.away===me)&&m.rec&&m.rec.events)out.push({id:'T:'+S+':'+R.round,rec:()=>Object.assign(recFromCup(m,0),{comp:'TORNEO DE MANAGERS',kicker:R.name.toUpperCase()})});}));}catch(e){}
   try{G.fixtures.forEach(f=>{if(f.played&&f.events&&(f.home===me||f.away===me))out.push({id:'L:'+S+':'+f.round,rec:()=>recFromFixture(f)});});}catch(e){}
   return out;
 }
@@ -12109,7 +12149,7 @@ function onCutInfo(){
   try{
     if(G.seasonFinished)return {kind:'fin',text:'Cierre de temporada: se juegan las copas de cierre y después arranca la nueva.'};
     const r=Math.min(G.round,getSeasonRounds());
-    const due=G.midDone!==r&&!promoActive()&&(cupDueThisRound(r)||libDueThisRound(r)||sudDueThisRound(r));
+    const due=G.midDone!==r&&!promoActive()&&(cupDueThisRound(r)||libDueThisRound(r)||sudDueThisRound(r)||torDue(r));
     if(due){
       const ex=roundExtras(),fx=currentUserFixture(r);
       return {kind:'copa',plays:ex.length>0,text:ex.length?ex.map(x=>x.label+(x.opp?' vs '+x.opp.n:'')).join(' · '):'Tu club no juega en este corte. Tu próximo partido es de liga'+(fx?': Fecha '+r+' vs '+(fx.home===G.userTeamId?getTeam(fx.away).n:getTeam(fx.home).n):'')+', en la fecha siguiente.'};
@@ -12123,6 +12163,7 @@ renderOverview=function(){
   _onRenderOverview.apply(this,arguments);
   onClubUI();
   onSeasonPanel();
+  onTorPanel();
   // "Próximo partido": en cada corte se muestra solo lo que se juega en ese corte (copa o liga), nunca los dos juntos
   try{
     const el0=document.getElementById('view-overview'),i0=onCutInfo();
@@ -12133,8 +12174,8 @@ renderOverview=function(){
         let h='',ok=false;
         if(i0.kind==='copa'){
           const ex=roundExtras();
-          h=ex.length?ex.map(x=>`<div class="extra-match"><span class="badge badge-avg">COPA</span><span class="extra-label">${esc(x.label)}</span><span class="extra-opp">${crest(x.opp,'goal')} ${esc(x.opp.n)}</span><button class="btn btn-sm btn-ghost" onclick="openAnalyst('${x.opp.id}')" title="Informe del rival">🔎</button></div>`).join('')+`<p class="small text-muted" style="margin-top:8px">La fecha ${r0} de liga se juega en el corte siguiente.</p>`:`<div class="empty">${onEsc(i0.text)}</div>`;
-          const bg=row.querySelector('.badge');if(bg)bg.textContent='Corte de copa';ok=true;
+          h=ex.length?ex.map(x=>`<div class="extra-match"><span class="badge badge-avg">${/^Torneo/.test(x.label)?'AMIGOS':'COPA'}</span><span class="extra-label">${esc(x.label)}</span><span class="extra-opp">${crest(x.opp,'goal')} ${esc(x.opp.n)}</span><button class="btn btn-sm btn-ghost" onclick="openAnalyst('${x.opp.id}')" title="Informe del rival">🔎</button></div>`).join('')+`<p class="small text-muted" style="margin-top:8px">La fecha ${r0} de liga se juega en el corte siguiente.</p>`:`<div class="empty">${onEsc(i0.text)}</div>`;
+          const bg=row.querySelector('.badge');if(bg)bg.textContent=ex.some(x=>/^Torneo/.test(x.label))?'Torneo de managers':'Corte de copa';ok=true;
         }else{
           const fx=currentUserFixture(r0);
           if(fx){h=fixtureCard(fx)+analystBtnHTML();ok=true;}
@@ -12145,7 +12186,7 @@ renderOverview=function(){
   }catch(e){}
   try{
     const i=onCutInfo(),el=document.getElementById('view-overview');
-    if(i&&el&&!el.querySelector('.on-cut'))el.insertAdjacentHTML('afterbegin',`<div class="panel on-panel on-cut" style="margin-bottom:12px"><div class="section-row"><h3>${i.kind==='copa'?(i.plays?'🏆 Próxima fecha: tu partido de copa':'🏆 Próxima fecha: copa (sin tu club)'):'⚽ Próxima fecha: liga'}</h3><span class="badge badge-neutral">${onEsc(onLeft().replace('Próxima fecha en ','en '))}</span></div><p class="small text-muted">${onEsc(i.text)}</p></div>`);
+    if(i&&el&&!el.querySelector('.on-cut'))el.insertAdjacentHTML('afterbegin',`<div class="panel on-panel on-cut" style="margin-bottom:12px"><div class="section-row"><h3>${i.kind==='copa'?(i.plays?(/^Torneo/.test(i.text)?'🏆 Próxima fecha: torneo de managers':'🏆 Próxima fecha: tu partido de copa'):'🏆 Próxima fecha: copa (sin tu club)'):'⚽ Próxima fecha: liga'}</h3><span class="badge badge-neutral">${onEsc(onLeft().replace('Próxima fecha en ','en '))}</span></div><p class="small text-muted">${onEsc(i.text)}</p></div>`);
   }catch(e){}
 };
 
