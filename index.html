@@ -11651,6 +11651,42 @@ function torCalEvents(){
     if(p)out.push({d:calMidDate(T.dates[T.stage]),k:'C',t:'Torneo de managers · '+d.name,o:calOppName(p[0]===u?p[1]:p[0]),home:p[0]===u});}
   return out;
 }
+// Historial entre managers: panel en Resumen
+function onHistPanel(){
+  const v=document.getElementById('view-overview');if(!v)return;
+  v.querySelectorAll('.hist-panel').forEach(x=>x.remove());
+  if(!G.multi)return;
+  const own=G.owners||{},me=ON.sess&&ON.sess.uid;
+  const names={};Object.keys(own).forEach(t=>{const n=ON.names&&ON.names[t];if(n)names[own[t]]=n;});
+  const who=u=>onEsc(u===me?'Vos':(names[u]||'Ex manager'));
+  const club=id=>onEsc((getTeam(id)||{}).n||'—');
+  const H=G.h2h||[],tbl={},pairs={};
+  H.forEach(m=>{
+    const w=m.hg>m.ag?m.hu:m.ag>m.hg?m.au:m.pens?(m.pens[0]>m.pens[1]?m.hu:m.au):null;
+    [[m.hu,m.hg,m.ag],[m.au,m.ag,m.hg]].forEach(([u,gf,gc])=>{const r=tbl[u]=tbl[u]||{u,pj:0,g:0,e:0,p:0,gf:0,gc:0};r.pj++;r.gf+=gf;r.gc+=gc;if(!w)r.e++;else if(w===u)r.g++;else r.p++;});
+    const [x,y]=[m.hu,m.au].sort(),p=pairs[x+y]=pairs[x+y]||{x,y,wx:0,wy:0,e:0};if(!w)p.e++;else if(w===x)p.wx++;else p.wy++;
+  });
+  const pal={},title=(u,n)=>{if(!u)return;const r=pal[u]=pal[u]||{};r[n]=(r[n]||0)+1;};
+  (G.torHistory||[]).forEach(t=>title(t.uid,'Torneo de managers'));
+  (G.ligaHistory||[]).forEach(s=>{s.champs.forEach(c=>title(c.uid,divLabel(c.d)));s.cups.forEach(c=>title(c.uid,c.name));});
+  const EX={sup:'Supercopa Argentina',rec:'Recopa Sudamericana',intc:'Copa Intercontinental'};
+  (G.extraCups||[]).forEach(e=>title(e.uid,EX[e.k]||e.name));
+  const sub=t=>`<div style="font-size:12px;font-weight:700;opacity:.75;margin:10px 0 4px">${t}</div>`;
+  const line=(a,b)=>`<div style="display:flex;justify-content:space-between;gap:8px;font-size:13px;padding:2px 0"><span>${a}</span><span style="white-space:nowrap">${b}</span></div>`;
+  let h='<h3>📜 Historial entre amigos</h3>';
+  h+=sub('Mano a mano');
+  const rows=Object.values(tbl).sort((a,b)=>b.g-a.g||(b.gf-b.gc)-(a.gf-a.gc));
+  if(!rows.length)h+='<div style="font-size:13px;opacity:.75">Todavía no se cruzaron. Se anota solo cuando juegan entre ustedes.</div>';
+  else{
+    h+=rows.map(r=>line(`<b>${who(r.u)}</b>`,`${r.pj} PJ · ${r.g} G · ${r.e} E · ${r.p} P · ${r.gf}-${r.gc}`)).join('');
+    h+=sub('Entre cada par')+Object.values(pairs).map(p=>line(`${who(p.x)} vs ${who(p.y)}`,`<b>${p.wx} - ${p.wy}</b>${p.e?` (${p.e} emp.)`:''}`)).join('');
+    h+=sub('Últimos cruces')+H.slice(-5).reverse().map(m=>line(`${club(m.h)} ${m.hg}-${m.ag} ${club(m.a)}${m.pens?` (pen. ${m.pens[0]}-${m.pens[1]})`:''}`,`<span style="opacity:.6">${onEsc(m.c)} ${m.s}</span>`)).join('');
+  }
+  h+=sub('Palmarés');
+  const P=Object.entries(pal);
+  h+=P.length?P.map(([u,r])=>line(`<b>${who(u)}</b>`,'')+Object.entries(r).map(([n,c])=>line('🏆 '+onEsc(n),'x'+c)).join('')).join(''):'<div style="font-size:13px;opacity:.75">Todavía sin títulos.</div>';
+  const d=document.createElement('div');d.className='panel hist-panel';d.style.marginTop='12px';d.innerHTML=h;v.appendChild(d);
+}
 // pendientes de mis otros clubes (para el puntito de las solapas)
 async function onLoadOthers(){
   const L=ON.member.league_id,others=ON.members.filter(m=>m.team_id!==ON.member.team_id).map(m=>m.team_id);
@@ -12167,6 +12203,7 @@ renderOverview=function(){
   onClubUI();
   onSeasonPanel();
   onTorPanel();
+  try{onHistPanel();}catch(e){console.log('hist',e&&e.message);}
   // "Próximo partido": en cada corte se muestra solo lo que se juega en ese corte (copa o liga), nunca los dos juntos
   try{
     const el0=document.getElementById('view-overview'),i0=onCutInfo();
