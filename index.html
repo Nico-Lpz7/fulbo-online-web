@@ -10532,7 +10532,7 @@ async function onEnter(){
   // un mismo usuario puede manejar hasta 3 clubes de su liga mas reciente
   const lid=all[all.length-1].league_id;
   ON.members=all.filter(m=>m.league_id===lid).slice(-3);
-  const want=ON.pickTeam||onLS('fo_active_'+lid);ON.pickTeam=null;
+  const want=ON.wantTeam||ON.pickTeam||onLS('fo_active_'+lid);ON.pickTeam=null;
   ON.member=ON.members.find(m=>m.team_id===want)||ON.members[ON.members.length-1];
   onLS('fo_active_'+lid,ON.member.team_id);
   const r=await onLoadLeague(true);
@@ -10545,7 +10545,7 @@ function onClubName(id){return (ALL_CLUBS.find(t=>t.id===id)||{}).n||id;}
 // cambiar de club dentro de la misma sesion
 async function onSwitchClub(team){
   if(ON.busy||!ON.members.some(m=>m.team_id===team)||(ON.member&&team===ON.member.team_id&&ON.ready))return;
-  ON.busy=true;closeModal();
+  ON.busy=true;closeModal();try{closeBroadcast();}catch(e){}
   try{await onFlush();}catch(e){}
   ON.ready=false;
   ON.member=ON.members.find(m=>m.team_id===team);onLS('fo_active_'+ON.member.league_id,team);
@@ -11056,6 +11056,25 @@ function onMenu(){
 })();
 
 
+// Al tocar una notificacion hay que ir al club de ESE aviso, aunque la app recien arranque o este cargando otro
+function onGoWanted(tries){
+  const tm=ON.wantTeam;if(!tm)return;
+  if(!ON.members||!ON.members.length||!ON.member||ON.busy){
+    if((tries||0)<60)setTimeout(()=>onGoWanted((tries||0)+1),500);else ON.wantTeam=null;return;}
+  ON.wantTeam=null;
+  if(!ON.members.some(m=>m.team_id===tm)){onPoll(true);return;}
+  try{closeBroadcast();}catch(e){}
+  if(ON.member.team_id!==tm)onSwitchClub(tm);else if(ON.ready){onPoll(true);try{onAutoBC();}catch(e){}}
+}
+function onNotifTap(ev){try{
+  const tm=ev&&ev.notification&&ev.notification.data&&ev.notification.data.team;
+  if(!tm){onPoll(true);return;}
+  ON.wantTeam=tm;try{closeBroadcast();}catch(e){}setTimeout(()=>onGoWanted(0),0);
+}catch(e){}}
+function onWrongClub(){return !!(ON.wantTeam&&ON.member&&ON.wantTeam!==ON.member.team_id);}
+try{const PN=onNotifPlug('PushNotifications');if(PN&&onNotifNative())PN.addListener('pushNotificationActionPerformed',onNotifTap);}catch(e){}
+
+
 // Partidos mios que todavia no vi: al entrar o cuando llega una fecha nueva se abre sola la transmision (animada)
 function onSeenKey(){return 'fo_seen_'+(ON.member?ON.member.league_id+'_'+ON.member.team_id:'x');}
 function onMyPlayed(){
@@ -11068,6 +11087,7 @@ function onMyPlayed(){
   return out;
 }
 function onAutoBC(){
+  if(onWrongClub())return false;
   if(!ON.ready||!G||typeof BC!=='undefined'&&BC)return false;
   const all=onMyPlayed(),ids=all.map(x=>x.id);
   let st=null;try{st=JSON.parse(onLS(onSeenKey())||'null');}catch(e){}
@@ -11123,6 +11143,7 @@ function onChampCheck(){
 
 // Despues de cada corte: resumen de mi partido con acceso al relato / animacion
 function onAfterTick(prevRound){
+  if(onWrongClub())return;
   try{onChampCheck();}catch(e){console.error('champ',e);}
   try{if(onAutoBC())return;}catch(e){console.error('autobc',e);}
   try{
@@ -11187,7 +11208,6 @@ async function onPushRegister(PN){
   });
   PN.addListener('registrationError',()=>{});
   PN.addListener('pushNotificationReceived',n=>{try{toast((n.title||'')+' — '+(n.body||''));onPoll(true);}catch(e){}});
-  PN.addListener('pushNotificationActionPerformed',ev=>{try{const tm=ev&&ev.notification&&ev.notification.data&&ev.notification.data.team;if(tm&&ON.members.some(m=>m.team_id===tm)&&ON.member.team_id!==tm)onSwitchClub(tm);else onPoll(true);}catch(e){}});
   await PN.register();
 }
 async function onNotifDropToken(){
