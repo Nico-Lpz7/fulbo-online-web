@@ -10757,16 +10757,92 @@ function onSeasonSummary(){
     <h4>Ascensos y descensos</h4><p class="small"><strong>▲ Suben:</strong> ${S.up.map(nm).join(', ')||'—'}</p><p class="small"><strong>▼ Bajan:</strong> ${S.down.map(nm).join(', ')||'—'}</p>
     <h4>Goleadores</h4>${scorers}${(S.awards||[]).length?'<h4>Premios entre amigos</h4>'+S.awards.map(a=>`<div class="small"><strong>${onEsc(a.label)}:</strong> ${onEsc(a.text)} (${nm(a.team)})</div>`).join(''):''}`,[{label:'Elegir club',primary:true,action:()=>{closeModal();onMoveScreen();}},{label:'Cerrar',action:closeModal}]);
 }
+// Lo que va a tener cada club la temporada que viene (si toca la temporada pareja, ya con la media y la caja que van a quedar)
+const onNextDiv=t=>((G.pendingMoves&&G.pendingMoves.div)||{})[t.id]||t.division;
+const onAvg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0;
+function onTarget(t){
+  const WX={riv:89,boc:89,ind:86,est:86,rac:86,vel:83,san:83},o=ALL_CLUBS.find(c=>c.id===t.id)||t;
+  const now=onAvg(teamPlayers(t.id).map(p=>p.skill).sort((a,b)=>b-a).slice(0,11))||t.power||o.power;
+  if(G.wipeDone)return {media:Math.round(now),d:0};
+  let m=WX[t.id]||Math.min(81,o.power+2);if(onNextDiv(t)===1)m=Math.max(75,m);
+  return {media:m,d:Math.round(m-now)};
+}
+function onClubInfo(t){
+  const WC={riv:26e6,boc:26e6,ind:17e6,est:17e6,rac:17e6,vel:14e6,san:14e6},o=ALL_CLUBS.find(c=>c.id===t.id)||t;
+  const div=onNextDiv(t),wipe=!G.wipeDone,tg=onTarget(t),sk=p=>Math.max(40,Math.min(95,Math.round(p.skill+tg.d)));
+  const caja=wipe?(WC[t.id]||Math.min(12e6,Math.max(div===1?8e6:0,o.budget))):t.budget;
+  const sq=teamPlayers(t.id);
+  const sueldos=sq.reduce((a,p)=>a+(p.wage||0)*(wipe?Math.pow(sk(p)/Math.max(1,p.skill),2):1),0);
+  const lineas=[['Arquero','ARQ',1],['Defensa','DEF',4],['Medio','MED',4],['Ataque','DEL',2]].map(([n,k,c])=>({n,v:Math.round(onAvg(sq.filter(p=>p.pos===k).map(sk).sort((a,b)=>b-a).slice(0,c)))}));
+  const figuras=sq.slice().sort((a,b)=>b.skill-a.skill||a.age-b.age).slice(0,5).map(p=>({n:p.name,r:p.role||p.pos,m:sk(p),e:p.age}));
+  const comps=[divLabel(div),'Copa Argentina'];
+  if((G.libQual||[]).includes(t.id))comps.push('Copa Libertadores');
+  if((G.sudQual||[]).includes(t.id))comps.push('Copa Sudamericana');
+  // puesto por plantel en su categoría y objetivo que pediría la dirigencia
+  const rivales=G.teams.filter(x=>!x.foreign&&onNextDiv(x)===div);
+  const rank=1+rivales.filter(x=>x.id!==t.id&&onTarget(x).media>tg.media).length;
+  let obj;
+  if(div===1)obj=rank<=3?'Pelear el campeonato (top 3)':rank<=8?'Clasificar a copas (top 7)':rank<=14?'Mitad de arriba (top 12)':'Mantener la categoría (top 17)';
+  else obj=rank<=3?'Ascender (top 2)':rank<=8?'Pelear arriba (top 7)':div===4?'Consolidarse (top 14)':rank<=13?'Mitad de arriba (top 12)':'Mantener la categoría (top 17)';
+  const tabla=standingsForDivision(t.division),pos=tabla.findIndex(x=>x.id===t.id)+1,mv=G.pendingMoves||{};
+  const antes=pos?pos+'º de '+divShort(t.division)+((mv.promoted||[]).includes(t.id)?' · ascendió':(mv.relegated||[]).includes(t.id)?' · descendió':''):'—';
+  // instalaciones: las que dejó el último manager, o las de base
+  const kept=(G.clubKeep||{})[t.id]||{};
+  const st=kept.stadium||stadiumPreset(stadiumTierOf(o));
+  const lugares=SIDES.reduce((a,s)=>a+STAND_CAP[st.stands[s]],0);
+  const fac=Object.assign({training:1,youth:1,medical:1},kept.fac||{});
+  const titulos=Object.values(trophyCounts(t,true).out).reduce((a,n)=>a+(+n||0),0);
+  return {div,media:tg.media,caja,sueldos:Math.round(sueldos),tv:DIV_TV[div]||90000,comps,wipe,lineas,figuras,n:sq.length,edad:Math.round(onAvg(sq.map(p=>p.age))),rank,total:rivales.length,obj,antes,lugares,fac,heredado:!!kept.fac,titulos};
+}
+function onMoveInfo(){
+  const el=document.getElementById('on-move-info');if(!el)return;
+  const mine=!(document.getElementById('on-move')||{}).value;
+  const t=getTeam((document.getElementById('on-move')||{}).value||G.userTeamId),i=onClubInfo(t);
+  // en tu club las instalaciones son las tuyas
+  if(mine){i.fac=G.fac;i.lugares=stadiumCapacity();i.heredado=false;i.caja=i.wipe?i.caja:getUserTeam().budget;}
+  const row=(a,b)=>`<div class="set-row"><span>${a}</span><strong style="text-align:right">${b}</strong></div>`;
+  const head=x=>`<div style="margin:12px 0 2px;font-size:11px;font-weight:850;letter-spacing:.1em;text-transform:uppercase;color:var(--gold)">${x}</div>`;
+  el.innerHTML=`<div style="border:1px solid var(--border);border-radius:12px;padding:10px 12px;margin-top:10px">
+    <div class="team-cell" style="font-weight:800">${crest(t)}<span>${onEsc(t.n)}</span></div>
+    <style>@media (orientation:landscape){.modal:has(#on-move-info){width:min(780px,96vw);max-width:96vw}.mv-cols{display:grid;grid-template-columns:1fr 1fr;gap:0 18px;align-items:start}}</style>
+    <div class="mv-cols"><div>
+    ${head('Qué va a jugar')}
+    <div style="font-size:13px"><strong>${i.comps.map(onEsc).join(' · ')}</strong></div>
+    ${row('Temporada que termina',onEsc(i.antes))}
+    ${row('Nivel en su categoría',i.rank+'º plantel de '+i.total)}
+    ${row('Objetivo probable de la dirigencia',onEsc(i.obj))}
+    ${head('Economía')}
+    ${row('Caja',money(i.caja))}
+    ${row('Sueldos por fecha (aprox.)',money(i.sueldos))}
+    ${row('TV por fecha',money(i.tv))}
+    ${head('Club')}
+    ${row('Estadio',i.lugares.toLocaleString('es-AR')+' lugares')}
+    ${row('Entrenamiento · Inferiores · Clínica',[i.fac.training,i.fac.youth,i.fac.medical].join(' · ')+' <span style="color:var(--muted)">de 5</span>')}
+    ${row('Títulos en su historia',i.titulos)}
+    </div><div>
+    ${head('Plantel')}
+    ${row('Media del once',i.media)}
+    ${row('Jugadores · edad promedio',i.n+' · '+i.edad+' años')}
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px;text-align:center">${i.lineas.map(l=>`<div style="border:1px solid var(--border);border-radius:8px;padding:4px"><div style="font-size:11px;color:var(--muted)">${l.n}</div><strong>${l.v||'—'}</strong></div>`).join('')}</div>
+    <div style="margin-top:8px;font-size:12px;color:var(--muted)">Figuras</div>
+    ${i.figuras.map(f=>row(onEsc(f.n)+' <span style="color:var(--muted)">'+onEsc(f.r)+' · '+f.e+' años</span>',f.m)).join('')}
+    </div></div>
+    ${i.heredado?'<div style="margin-top:8px;font-size:12px;color:var(--muted)">Ya tuvo manager: heredás sus instalaciones, sponsors, cantera y empleados.</div>':''}
+  </div>`;
+}
 function onMoveScreen(){
   if(!G.seasonFinished){toast('El cambio de club se pide cuando termina la temporada.');return;}
   const me=G.userTeamId,req=onMoveReq(),mv=G.pendingMoves||{},next=t=>(mv.div&&mv.div[t.id])||t.division;
   const taken=id=>ON.names[id]||((G.moves||[]).some(m=>m.to===id&&m.from!==me)?'pedido':null);
+  const tag=t=>{const i=onClubInfo(t);return ' · media '+i.media+((G.libQual||[]).includes(t.id)?' · Libertadores':(G.sudQual||[]).includes(t.id)?' · Sudamericana':'');};
   const opts=[1,2,3,4].map(d=>{const l=G.teams.filter(t=>!t.foreign&&next(t)===d&&t.id!==me).sort((a,b)=>a.n.localeCompare(b.n));
-    return l.length?`<optgroup label="${onEsc(divLabel(d))}">${l.map(t=>`<option value="${onEsc(t.id)}" ${taken(t.id)?'disabled':''} ${req&&req.to===t.id?'selected':''}>${onEsc(t.n)}${taken(t.id)?' — no disponible':''}</option>`).join('')}</optgroup>`:'';}).join('');
+    return l.length?`<optgroup label="${onEsc(divLabel(d))}">${l.map(t=>`<option value="${onEsc(t.id)}" ${taken(t.id)?'disabled':''} ${req&&req.to===t.id?'selected':''}>${onEsc(t.n)}${taken(t.id)?' — no disponible':onEsc(tag(t))}</option>`).join('')}</optgroup>`:'';}).join('');
   openModal('Elegir club',`<p>Hoy dirigís <strong>${onEsc(onClubName(me))}</strong>. Podés pedir cualquier club libre; si dos piden el mismo, se lo queda el primero.</p>
-    <select id="on-move" class="form-control"><option value="">Seguir en mi club</option>${opts}</select>
-    <p class="small text-muted" style="margin-top:10px">El club nuevo tiene su propia plata y su plantel. Te llevás tu nombre, tu reputación y tus mensajes. La división que se muestra es la de la temporada que viene.</p>`,
+    <select id="on-move" class="form-control" onchange="onMoveInfo()"><option value="">Seguir en mi club</option>${opts}</select>
+    <div id="on-move-info"></div>
+    <p class="small text-muted" style="margin-top:10px">${G.wipeDone?'La media y la caja son las de hoy: pueden moverse un poco en el cambio de temporada.':'Esta vez se aplica la temporada pareja: se muestran la media y la caja con las que va a arrancar cada club.'} El club nuevo tiene su propia plata y su plantel. Te llevás tu nombre, tu reputación y tus mensajes.</p>`,
     [{label:'Confirmar',primary:true,action:()=>{const to=(document.getElementById('on-move')||{}).value||null;closeModal();onAct('move',{to},to?'Pedido enviado. Se confirma en el próximo corte.':'Seguís en tu club.');}},{label:'Cancelar',action:closeModal}]);
+  onMoveInfo();
 }
 
 const TOR_WINDOWS={mid:[12,14,17,19],end:[29,32,36,37]};
