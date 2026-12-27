@@ -11686,5 +11686,85 @@ const _v2Mkt=renderMarket;renderMarket=function(){_v2Mkt.apply(this,arguments);t
 const _v2All=renderAll;renderAll=function(){_v2All.apply(this,arguments);[onOrdersPanel,onWorksPanel,onSwapPanel,onLockerPanel].forEach(f=>{try{f();}catch(e){console.log('v2',e&&e.message);}});};
 
 </script>
+<style id="tour-css">
+#tour-shade{position:fixed;top:0;right:0;bottom:0;left:0;z-index:2900;background:rgba(3,5,10,.28)}
+#tour-card{position:fixed;z-index:2901;right:12px;bottom:12px;width:min(370px,calc(100vw - 24px));max-height:calc(100vh - 24px);display:flex;flex-direction:column;background:#141b2b;border:2px solid var(--gold);border-radius:16px;box-shadow:0 18px 60px #000c;color:var(--text)}
+#tour-card.tc-left{right:auto;left:12px}
+#tour-card .tc-top{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 14px 0;font-size:11px;color:var(--muted);font-weight:800;letter-spacing:.08em;text-transform:uppercase}
+#tour-card h3{margin:4px 14px 6px;font-size:16px}
+#tour-card .tc-body{padding:0 14px;overflow-y:auto;min-height:0;font-size:13px;line-height:1.45;color:#c6cfe0}
+#tour-card .tc-body p{margin:0 0 8px}#tour-card .tc-body strong{color:var(--text)}
+#tour-card .tc-foot{display:flex;gap:8px;padding:10px 14px 12px}
+#tour-card .tc-foot .btn{flex:1 1 0}
+#tour-card .tc-x{border:0;background:transparent;color:var(--muted);font-weight:800;font-size:12px;padding:4px}
+.tour-hi{outline:3px solid var(--gold)!important;outline-offset:1px;box-shadow:0 0 16px var(--gold)!important;position:relative;z-index:2902}
+@media(max-width:740px) and (orientation:portrait){#tour-card,#tour-card.tc-left{left:8px;right:8px;width:auto;bottom:74px;max-height:46vh}}
+#on-screen .on-how{margin-top:14px;font-size:.82rem;color:var(--muted)}
+#on-screen .on-how summary{cursor:pointer;color:var(--gold);font-weight:800}
+#on-screen .on-how ol{margin:8px 0 0;padding-left:18px}#on-screen .on-how li{margin-bottom:5px}
+</style>
+<script id="tour-js">
+const TOUR=[
+ {t:'¡Bienvenido, profe!',h:'<p>Ya elegiste club. En este recorrido vemos <strong>cada pantalla</strong> y para qué sirve, hasta quedar esperando la próxima fecha.</p><p>Tu meta: armar el mejor equipo, sumar puntos y títulos y no fundir el club.</p>'},
+ {v:'overview',t:'La barra de arriba',q:['#quick-play','#header-budget'],h:'<p>Arriba está el botón dorado con el <strong>tiempo que falta para la próxima fecha</strong>, y los de <strong>actualizar</strong>, sonido y música. Con el celular acostado ves además la fecha y tu <strong>presupuesto</strong>.</p><p>Las pantallas se eligen en el menú. Si alguna no aparece, está en <strong>Más</strong>.</p>'},
+ {v:'overview',t:'Resumen',h:'<p>Es tu inicio: <strong>próximo partido</strong>, tabla, posición, fuerza del once y caja.</p><p>En las pestañas tenés lo que necesita <strong>Atención</strong>, noticias, <strong>Vestuario</strong> (el ánimo; podés hablar con 2 jugadores por fecha), dirigencia, médico, torneo de managers e historial.</p>'},
+ {v:'inbox',t:'Novedades',h:'<p>Todo lo que pasó: resultados, lesiones, ofertas y avisos del club. El número rojo son las que no leíste.</p><p><strong>Revisalas primero cada vez que entres.</strong></p>'},
+ {v:'squad',t:'Plantel',h:'<p>Tus jugadores con posición, edad y <strong>media</strong> (cuanto más alta, mejor). Tocá uno para ver físico, contrato, sueldo, valor y estadísticas.</p><p>En la pestaña <strong>Contratos</strong> renovás a los que están por vencer: si no, se te van.</p>'},
+ {v:'tactics',t:'Tácticas: el once',h:'<p>Tocá <strong>Autoalinear</strong> para armar el mejor once. Para cambiar, arrastrá un jugador sobre otro, o tocá un puesto y después un suplente.</p><p>Si juega fuera de su posición, aparece un cartel naranja o rojo con lo que pierde de media.</p>'},
+ {v:'tactics',t:'Tácticas: cómo jugar',h:'<p>Elegí <strong>sistema, mentalidad, estilo y presión</strong>. Presionar alto ataca más, pero cansa y suma tarjetas.</p><p>En las otras pestañas definís <strong>capitán y pelota parada</strong> y las <strong>Órdenes</strong>: qué hace el equipo si va ganando o perdiendo.</p>'},
+ {v:'training',t:'Entrenamiento',h:'<p>Elegí el <strong>foco</strong> y la <strong>intensidad</strong> del plantel. Intensidad alta mejora más, con más riesgo de lesión.</p><p>Además hay planes individuales, cambios de posición y pelota parada.</p>'},
+ {v:'academy',t:'Cantera',h:'<p>Tus juveniles. Crecen solos; cuando uno esté listo, tocá <strong>Subir</strong> para sumarlo al plantel.</p><p>Mejorar las Inferiores trae mejores chicos.</p>'},
+ {v:'medical',t:'Enfermería',h:'<p>Lesionados, suspendidos y los que están en riesgo por cansancio. <strong>Sacá del once a los que no pueden jugar o están fundidos.</strong></p><p>Con médico y mejor clínica vuelven antes.</p>'},
+ {v:'market',t:'Mercado',h:'<p>Buscá jugadores y mandá ofertas de compra o préstamo, poné los tuyos en venta y respondé las que te llegan. También podés proponer <strong>canjes</strong> a tus amigos.</p><p>Las ofertas <strong>se resuelven en la próxima fecha</strong>; si dos quieren al mismo jugador, gana la mejor.</p>'},
+ {v:'calendar',t:'Competiciones',h:'<p>El calendario con tus partidos, el fixture, la tabla y las <strong>copas</strong> (Copa Argentina, Libertadores, Sudamericana).</p><p>En un partido ya jugado, el botón ▶ te deja verlo de nuevo.</p>'},
+ {v:'stats',t:'Estadísticas',h:'<p>Goleadores, asistencias, números de tu club y de los demás, e historial de temporadas.</p>'},
+ {v:'finances',t:'Finanzas',h:'<p>Cuánto entra y cuánto sale por fecha. Elegí tus <strong>sponsors</strong> en la segunda pestaña: es plata segura.</p><p><strong>Cuidado con la caja en rojo</strong>: baja el ánimo y trae problemas.</p>'},
+ {v:'stadium',t:'Estadio',h:'<p>Ampliá tribunas, mejorá instalaciones, vendé vallas publicitarias y sumá negocios del club. Cuesta plata, pero después deja más.</p>'},
+ {v:'club',t:'El club y empleados',h:'<p>Tus títulos, la confianza de la dirigencia, las <strong>grandes obras</strong> y los otros managers de la liga.</p><p>En <strong>Empleados</strong> contratás cuerpo técnico (entrenador, médico, ojeador y más).</p>'},
+ {v:'settings',t:'Ajustes',h:'<p>Música, sonido, <strong>relato o cancha animada</strong>, avisos al celular y el código para invitar amigos. Desde acá podés <strong>volver a ver este tutorial</strong>.</p>'},
+ {v:'overview',t:'Antes de cada fecha',h:'<p><strong>1.</strong> Mirá Novedades.<br><strong>2.</strong> Revisá lesionados, suspendidos y cansados.<br><strong>3.</strong> Acomodá el once y la táctica.<br><strong>4.</strong> Respondé ofertas y mandá las tuyas.<br><strong>5.</strong> Revisá contratos y caja.</p><p>Los cambios se guardan solos en tu club.</p>'},
+ {v:'overview',t:'¡A esperar la fecha!',q:['#quick-play'],h:'<p>No hay botón de jugar: las fechas se juegan solas <strong>a las 13:00, 17:00 y 21:00</strong> (hora de Argentina) para toda la liga, aunque no estés conectado.</p><p>El reloj dorado marca cuánto falta. Después entrá, mirá tu partido y empezá de nuevo. ¡Éxitos!</p>'}
+];
+const TOURST={i:-1};
+function tourOpen(){return TOURST.i>=0;}
+function tourClear(){document.querySelectorAll('.tour-hi').forEach(e=>e.classList.remove('tour-hi'));}
+function tourEnd(){TOURST.i=-1;tourClear();['tour-shade','tour-card'].forEach(id=>{const e=document.getElementById(id);if(e)e.remove();});try{switchView('overview');}catch(e){}}
+function tourStart(){try{closeModal();}catch(e){}tourGo(0);}
+function tourBack(){if(TOURST.i>0)tourGo(TOURST.i-1);else tourEnd();}
+function tourGo(i){
+  if(i<0||i>=TOUR.length){tourEnd();return;}
+  TOURST.i=i;const s=TOUR[i];tourClear();
+  if(s.v)try{switchView(s.v);}catch(e){}
+  let shade=document.getElementById('tour-shade'),card=document.getElementById('tour-card');
+  if(!shade){shade=document.createElement('div');shade.id='tour-shade';document.body.appendChild(shade);}
+  if(!card){card=document.createElement('div');card.id='tour-card';card.setAttribute('role','dialog');card.setAttribute('aria-label','Tutorial');document.body.appendChild(card);}
+  card.innerHTML=`<div class="tc-top"><span>Paso ${i+1} de ${TOUR.length}</span><button type="button" class="tc-x" onclick="tourEnd()">Saltear ✕</button></div><h3>${s.t}</h3><div class="tc-body">${s.h}</div>
+  <div class="tc-foot">${i?'<button type="button" class="btn" onclick="tourBack()">Anterior</button>':''}<button type="button" class="btn btn-primary" onclick="tourGo(${i+1})">${i===TOUR.length-1?'Terminar':i?'Siguiente':'Empezar'}</button></div>`;
+  const hi=[];
+  if(s.v&&!s.q){const own=(typeof NAV_OWNER!=='undefined'&&NAV_OWNER[s.v])||s.v;let n=document.querySelector('.nav-btn[data-view="'+own+'"]');if(n&&!n.offsetParent&&!n.getClientRects().length)n=document.getElementById('nav-more');if(n){hi.push(n);try{n.scrollIntoView({block:'nearest',inline:'center'});}catch(e){}}}
+  (s.q||[]).forEach(q=>{const e=document.querySelector(q);if(e)hi.push(e.closest('.budget-pill')||e);});
+  hi.forEach(e=>e.classList.add('tour-hi'));
+}
+// primera vez: el recorrido reemplaza al aviso de bienvenida
+const _tourStartGame=onStartGame;
+onStartGame=function(){
+  const fresh=!onLS('fmo_welcome1');if(fresh)onLS('fmo_welcome1','1');
+  _tourStartGame.apply(this,arguments);
+  if(fresh)setTimeout(function wait(){const o=document.getElementById('broadcast-overlay');if(o&&o.classList.contains('show'))setTimeout(wait,1500);else tourStart();},700);
+};
+const _tourSettings=renderSettings;
+renderSettings=function(){
+  _tourSettings.apply(this,arguments);
+  try{const el=document.getElementById('view-settings'),p=el&&el.querySelector('.help-list');if(p&&!el.querySelector('.tour-again'))p.insertAdjacentHTML('afterbegin','<p class="tour-again"><button type="button" class="btn btn-primary" onclick="tourStart()">🎓 Ver el tutorial</button></p>');}catch(e){}
+};
+// antes de entrar: como se empieza
+function tourHow(){
+  const c=document.querySelector('#on-screen .on-card');if(!c||c.querySelector('.on-how'))return;
+  c.insertAdjacentHTML('beforeend','<details class="on-how"><summary>¿Nunca jugaste? Así se empieza</summary><ol><li>Creá tu cuenta con un usuario y una contraseña.</li><li>Escribí el <strong>código de la liga</strong> que te pasó tu amigo.</li><li>Poné tu nombre de manager y <strong>elegí un club</strong> libre.</li><li>Tocá “Entrar a la liga”: un recorrido te muestra cada pantalla.</li></ol></details>');
+}
+const _tourLogin=onLoginScreen;onLoginScreen=function(){_tourLogin.apply(this,arguments);tourHow();};
+const _tourJoin=onJoinScreen;onJoinScreen=function(){_tourJoin.apply(this,arguments);if(!(ON&&ON.member))tourHow();};
+tourHow();
+</script>
 </body>
 </html>
