@@ -10647,7 +10647,11 @@ async function onCodeInput(){
   try{const rows=await sb('/rest/v1/rpc/league_clubs',{method:'POST',body:{p_code:c}});(rows||[]).forEach(r=>{taken[r.team_id]=r.display_name;});}catch(e){onErr(e.message);return;}
   onErr('');
   const groups={};
-  ALL_CLUBS.forEach(t=>{const g=competitionLabel(t)+(t.zone?' · Zona '+t.zone:'');(groups[g]=groups[g]||[]).push(t);});
+  // La división sale de la liga en juego (no de la del comienzo del juego)
+  const live=!!(G&&G.multi&&ON.member),mv=(live&&G.seasonFinished&&G.pendingMoves&&G.pendingMoves.div)||{};
+  const divOf=t=>mv[t.id]||((getTeam(t.id)||{}).division)||t.division||1;
+  const list=ALL_CLUBS.slice().sort((a,b)=>(live?divOf(a)-divOf(b):0)||a.n.localeCompare(b.n,'es'));
+  list.forEach(t=>{const g=live?divLabel(divOf(t)):'Clubes';(groups[g]=groups[g]||[]).push(t);});
   sel.innerHTML='<option value="">Elegí tu club…</option>'+Object.keys(groups).map(g=>`<optgroup label="${onEsc(g)}">${groups[g].map(t=>`<option value="${onEsc(t.id)}" ${taken[t.id]?'disabled':''}>${onEsc(t.n)}${taken[t.id]?' — de '+onEsc(taken[t.id]):''}</option>`).join('')}</optgroup>`).join('');
 }
 async function onJoin(){
