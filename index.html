@@ -11957,5 +11957,50 @@ const _tourLogin=onLoginScreen;onLoginScreen=function(){_tourLogin.apply(this,ar
 const _tourJoin=onJoinScreen;onJoinScreen=function(){_tourJoin.apply(this,arguments);if(!(ON&&ON.member))tourHow();};
 tourHow();
 </script>
+<style id="cumple-css">
+#cumple{position:fixed;top:0;right:0;bottom:0;left:0;pointer-events:none;overflow:hidden;z-index:5000}
+#cumple i{position:absolute;top:-14px;width:7px;height:11px;border-radius:2px;opacity:.85;animation:cu-fall linear infinite}
+#cumple b{position:absolute;bottom:-90px;font-size:34px;font-weight:400;opacity:.9;animation:cu-rise linear infinite}
+#cumple-tag{position:fixed;left:50%;bottom:calc(10px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:5001;display:flex;align-items:center;gap:8px;max-width:calc(100vw - 20px);white-space:nowrap;padding:8px 16px;border:2px solid #ffd75e;border-radius:999px;background:linear-gradient(90deg,#5b2a86,#b1246b,#d9631e);color:#fff;font:900 14px Inter,system-ui,sans-serif;box-shadow:0 8px 26px #000a;cursor:pointer;animation:cu-beat 1.6s ease-in-out infinite}
+#cumple-tag.mini{left:auto;right:10px;transform:none;padding:7px 10px;font-size:18px;animation:none}
+#cumple-tag.mini span{display:none}
+@media (orientation:portrait) and (max-width:700px){#cumple-tag{bottom:calc(72px + env(safe-area-inset-bottom,0px));font-size:12px}}
+@keyframes cu-fall{to{transform:translate3d(30px,110vh,0) rotate(720deg)}}
+@keyframes cu-rise{0%{transform:translate3d(0,0,0)}50%{transform:translate3d(18px,-62vh,0)}100%{transform:translate3d(-8px,-125vh,0)}}
+@keyframes cu-beat{50%{filter:brightness(1.3)}}
+@media (prefers-reduced-motion:reduce){#cumple{display:none}#cumple-tag{animation:none}}
+</style>
+<script id="cumple-js">
+// Cumpleaños de Petotti: solo en su cuenta y solo el 29/12/2026 (hora de Argentina)
+(function(){
+  const hoy=()=>{try{return new Intl.DateTimeFormat('en-CA',{timeZone:'America/Argentina/Buenos_Aires',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())==='2026-12-29';}catch(e){return false;}};
+  // solo en la cuenta de Petotti (dirige Independiente, Chacarita y Los Andes)
+  const esEl=()=>{try{return (ON.members||[]).some(m=>['ind','chacarita','losandes'].includes(m.team_id));}catch(e){return false;}};
+  const RE=/pett?ott?i/i,MARK=' 🎂';let obs=null,pend=0;
+  const marcar=()=>{pend=0;const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT),l=[];let n;
+    while((n=w.nextNode())){const p=n.parentNode;if(p&&!/^(SCRIPT|STYLE|TEXTAREA|OPTION)$/.test(p.nodeName)&&!p.closest('#cumple-tag')&&RE.test(n.nodeValue)&&!n.nodeValue.includes('🎂'))l.push(n);}
+    l.forEach(t=>{t.nodeValue=t.nodeValue.trimEnd()+MARK+(/\s$/.test(t.nodeValue)?' ':'');});};
+  function apagar(){['cumple','cumple-tag'].forEach(id=>{const e=document.getElementById(id);if(e)e.remove();});if(obs){obs.disconnect();obs=null;}}
+  function fiesta(){
+    let c=document.getElementById('cumple');if(c)c.remove();c=document.createElement('div');c.id='cumple';c.setAttribute('aria-hidden','true');
+    const col=['#ffd75e','#ff5fa2','#4cc9f0','#80ed99','#ffffff','#ff8a1f'];let h='';
+    for(let i=0;i<34;i++)h+=`<i style="left:${(i*29.7)%100}%;background:${col[i%col.length]};animation-duration:${4+(i%5)}s;animation-delay:-${(i*.53)%7}s"></i>`;
+    ['🎈','🎉','🎈','🎁','🎈','⚽','🎈'].forEach((e,i)=>h+=`<b style="left:${4+i*14}%;animation-duration:${9+(i%4)*2}s;animation-delay:${i*1.3}s">${e}</b>`);
+    c.innerHTML=h;document.body.appendChild(c);
+    const t=document.getElementById('cumple-tag');if(t)t.classList.remove('mini');
+    clearTimeout(fiesta.t);fiesta.t=setTimeout(()=>{const x=document.getElementById('cumple');if(x)x.remove();const y=document.getElementById('cumple-tag');if(y)y.classList.add('mini');},20000);
+  }
+  function prender(){
+    if(document.getElementById('cumple-tag'))return;
+    const t=document.createElement('button');t.type='button';t.id='cumple-tag';t.setAttribute('aria-label','Feliz cumpleaños, Petotti');
+    t.innerHTML='🎂 <span>¡Feliz cumpleaños, Petotti!</span> 🎉';t.onclick=fiesta;document.body.appendChild(t);
+    obs=new MutationObserver(()=>{if(!pend)pend=setTimeout(marcar,200);});obs.observe(document.body,{childList:true,subtree:true,characterData:true});
+    marcar();fiesta();
+  }
+  const revisar=()=>{if(hoy()&&esEl())prender();else apagar();};
+  revisar();setInterval(revisar,2000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden){revisar();if(hoy()&&esEl())fiesta();}});
+})();
+</script>
 </body>
 </html>
