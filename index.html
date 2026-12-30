@@ -4199,6 +4199,71 @@ function powerGoals(pa,pb){
 const EXTRA_RECS=[];
 const EURO_TEAM={id:'f_euro',n:'Campeón de Europa',short:'EUR',c1:'#1e3a8a',c2:'#facc15',power:91,city:'Europa',country:'Europa',division:0,zone:null,foreign:true,budget:0,formation:'4-3-3',mentality:'bal',style:'bal',pressing:'mid'};
 FOREIGN_BY_ID[EURO_TEAM.id]=EURO_TEAM;
+// ---------------------------------------------------------------------------
+// Champions League (solo simulada): clubes europeos reales, al mismo ritmo que la Libertadores. Su campeón juega la Intercontinental.
+// ---------------------------------------------------------------------------
+const UCL_CLUBS=[
+  ['rma','Real Madrid','RMA','#ffffff','#1d2a6d',92,'solid'],['psg','Paris Saint-Germain','PSG','#0a1f4d','#d4142a',91,'band'],['mci','Manchester City','MCI','#6cabdd','#ffffff',90,'solid'],['liv','Liverpool','LIV','#c8102e','#f6eb61',90,'solid'],
+  ['bay','Bayern Múnich','BAY','#dc052d','#ffffff',90,'lower'],['bar','Barcelona','BAR','#004d98','#a50044',90,'vertical'],['ars','Arsenal','ARS','#ef0107','#ffffff',89,'solid'],['int','Inter de Milán','INT','#010e80','#111111',88,'vertical'],
+  ['che','Chelsea','CHE','#034694','#ffffff',87,'solid'],['atm','Atlético de Madrid','ATM','#cb3524','#ffffff',86,'vertical'],['lev','Bayer Leverkusen','B04','#e32221','#111111',85,'split'],['nap','Napoli','NAP','#12a0d7','#ffffff',85,'solid'],
+  ['bvb','Borussia Dortmund','BVB','#fde100','#111111',84,'solid'],['juv','Juventus','JUV','#ffffff','#111111',84,'vertical'],['ata','Atalanta','ATA','#1e71b8','#111111',84,'vertical'],['mil','Milan','MIL','#fb090b','#111111',83,'vertical'],
+  ['mun','Manchester United','MUN','#da291c','#111111',83,'solid'],['tot','Tottenham','TOT','#ffffff','#132257',83,'solid'],['rbl','RB Leipzig','RBL','#ffffff','#dd0741',82,'solid'],['ben','Benfica','BEN','#e20613','#ffffff',82,'solid'],
+  ['spo','Sporting de Lisboa','SCP','#008057','#ffffff',81,'horizontal'],['vil','Villarreal','VIL','#ffe667','#005187',81,'solid'],['por','Porto','POR','#00428c','#ffffff',80,'vertical'],['psv','PSV','PSV','#ed1c24','#ffffff',80,'vertical'],
+  ['mon','Mónaco','MON','#e2001a','#ffffff',80,'diagonal'],['om','Olympique de Marsella','OM','#ffffff','#2faee0',80,'solid'],['aja','Ajax','AJA','#ffffff','#d2122e',79,'middle'],['gal','Galatasaray','GAL','#a90432','#fdb912',79,'split'],
+  ['fey','Feyenoord','FEY','#e30613','#ffffff',78,'split'],['fen','Fenerbahçe','FEN','#ffed00','#00285e',78,'vertical'],['bru','Club Brujas','BRU','#005ca9','#111111',77,'vertical'],['sha','Shakhtar Donetsk','SHA','#f36c21','#111111',77,'solid'],
+  ['oly','Olympiacos','OLY','#d80b21','#ffffff',76,'vertical'],['rbs','Red Bull Salzburgo','RBS','#ffffff','#d00027',75,'solid'],['cel','Celtic','CEL','#018749','#ffffff',74,'horizontal'],['ran','Rangers','RAN','#1b458f','#ffffff',73,'solid']
+].map(c=>({id:'u_'+c[0],n:c[1],short:c[2],c1:c[3],c2:c[4],power:c[5],pattern:c[6],city:'Europa',country:'Europa',division:0,zone:null,foreign:true,budget:0,formation:'4-3-3',mentality:'bal',style:'bal',pressing:'mid'}));
+UCL_CLUBS.forEach(t=>{FOREIGN_BY_ID[t.id]=t;});
+function uclNew(){
+  const sorted=UCL_CLUBS.slice().sort((a,b)=>b.power-a.power);
+  const teams=sorted.slice(0,20).concat(shuffle(sorted.slice(20)).slice(0,12)).sort((a,b)=>b.power-a.power).map(t=>t.id);
+  const pots=[0,1,2,3].map(i=>shuffle(teams.slice(i*8,i*8+8)));
+  const groups=Array.from({length:8},(_,g)=>{const ids=pots.map(p=>p[g]),rows={},matches=[];ids.forEach(id=>{rows[id]={pj:0,w:0,d:0,l:0,gf:0,ga:0,pts:0};});
+    GROUP_MD.forEach((pairs,md)=>pairs.forEach(([a,b])=>matches.push({md,home:ids[a],away:ids[b],hg:null,ag:null})));return {name:'Grupo '+'ABCDEFGH'[g],teams:ids,rows,matches};});
+  // los días de grupo usan la misma numeración que la Libertadores
+  const mds=LIB_PHASES.filter(p=>p.type==='group').map(p=>p.md);
+  groups.forEach(g=>g.matches.forEach(m=>{m.md=mds[m.md];}));
+  return {season:G.season,phase:0,groups,ko:[],champion:null};
+}
+function uclScore(h,a,neutral){return powerGoals(getTeam(h).power+(neutral?0:3),getTeam(a).power);}
+function uclOrder(g){return g.teams.slice().sort((a,b)=>{const A=g.rows[a],B=g.rows[b];return B.pts-A.pts||(B.gf-B.ga)-(A.gf-A.ga)||B.gf-A.gf||getTeam(b).power-getTeam(a).power;});}
+function uclPlayPhase(){
+  const U=G.ucl,ph=LIB_PHASES[U.phase];
+  const tie=(a,b)=>({a,b,l1:null,l2:null,w:null,pens:null});
+  const pens=(a,b)=>{let x=3+rand(0,2),y=3+rand(0,2);if(x===y){if(Math.random()<.5+(getTeam(a).power-getTeam(b).power)/100)x++;else y++;}return [x,y];};
+  if(ph.type==='group'){
+    U.groups.forEach(g=>g.matches.filter(m=>m.md===ph.md).forEach(m=>{
+      [m.hg,m.ag]=uclScore(m.home,m.away);const H=g.rows[m.home],A=g.rows[m.away];
+      H.pj++;A.pj++;H.gf+=m.hg;H.ga+=m.ag;A.gf+=m.ag;A.ga+=m.hg;
+      if(m.hg>m.ag){H.w++;H.pts+=3;A.l++;}else if(m.hg<m.ag){A.w++;A.pts+=3;H.l++;}else{H.d++;A.d++;H.pts++;A.pts++;}
+    }));
+    if(!LIB_PHASES[U.phase+1]||LIB_PHASES[U.phase+1].type!=='group'){
+      const o=U.groups.map(uclOrder);
+      U.ko=[{name:LIB_KO_NAMES[0],ties:[[0,1],[1,0],[2,3],[3,2],[4,5],[5,4],[6,7],[7,6]].map(([w,r])=>tie(o[w][0],o[r][1]))}];
+    }
+  }else{
+    const r=U.ko[ph.ko];
+    r.ties.forEach(t=>{
+      if(ph.type==='leg1'){const [h,a]=uclScore(t.b,t.a);t.l1={hg:h,ag:a};return;}
+      let ga,gb;
+      if(ph.type==='leg2'){const [h,a]=uclScore(t.a,t.b);t.l2={hg:h,ag:a};ga=t.l1.ag+h;gb=t.l1.hg+a;}
+      else{[ga,gb]=uclScore(t.a,t.b,true);t.l1={hg:ga,ag:gb};}
+      if(ga===gb){t.pens=pens(t.a,t.b);t.w=t.pens[0]>t.pens[1]?t.a:t.b;}else t.w=ga>gb?t.a:t.b;
+    });
+    if(ph.type==='final'){U.champion=r.ties[0].w;(G.uclHistory=G.uclHistory||[]).push({season:G.season,champion:U.champion});}
+    else if(ph.type==='leg2'){const w=r.ties.map(t=>t.w);U.ko.push({name:LIB_KO_NAMES[ph.ko+1],ties:Array.from({length:w.length/2},(_,i)=>tie(w[i*2],w[i*2+1]))});}
+  }
+  U.phase++;
+}
+// Avanza hasta la misma fase en la que va la Libertadores (all: la completa)
+function uclSync(all){
+  try{
+    if(!G.ucl||G.ucl.season!==G.season)G.ucl=uclNew();
+    const to=all?LIB_PHASES.length:Math.min(LIB_PHASES.length,(G.lib&&G.lib.phase)||0);
+    while(G.ucl.phase<to)uclPlayPhase();
+  }catch(e){console.log('champions',e&&e.message);}
+}
+function uclRival(){const U=G.ucl;return U&&U.season===G.season&&U.champion||'f_euro';}
 function extraRec(r,home,away,pens,comp,kicker,neutral){
   EXTRA_RECS.push({home,away,hg:r.hg,ag:r.ag,pens:pens||null,events:r.events||null,stats:r.stats||null,lineups:r.lineups||null,mvp:r.mvp||null,end:r.end||94,formations:r.formations||null,comp:comp.toUpperCase(),kicker:(kicker||'').toUpperCase(),neutral:!!neutral});
 }
@@ -5434,7 +5499,7 @@ const CREST_PATTERN={
 Object.assign(CREST_PATTERN,{temperley:'sashr',quilmes:'solid',guemes:'band',gimtiro:'vertical',moron:'band',sar:'solid',pla:'band',lan:'solid',riestra:'solid',hur:'solid',estrc:CREST_PATTERN.bel,smtucuman:'vertical',gimjujuy:'vertical',almagro:'vertical',guemes:'band',tristansuarez:'vertical',agropecuario:'vertical',gimtiro:'vertical',maipu:'tri',colegiales:'vertical',midland:'sash'});
 Object.assign(CREST_PATTERN,{argrosario:'solid',ccrosario:'band',cambaceres:'solid',centroesp:'vertical',canuelas:'vertical',muniz:'solid',sacachispas:'vertical',puertonuevo:'vertical',yupanqui:'solid',fenix:'vertical',estrelladelsur:'solid',paraguayo:'horizontal',elporvenir:'vertical',despanol:'solid'});
 function hashOf(id){return [...String(id||'club')].reduce((a,ch)=>(a*31+ch.charCodeAt(0))>>>0,7);}
-function patternOf(t){const h=hashOf(t.id);return CREST_PATTERN[t.id]||['vertical','horizontal','split','diagonal','chevron','band','sash'][h%7];}
+function patternOf(t){const h=hashOf(t.id);return CREST_PATTERN[t.id]||t.pattern||['vertical','horizontal','split','diagonal','chevron','band','sash'][h%7];}
 function hexLum(hex){
   const m=/^#?([0-9a-f]{6})$/i.exec(hex||'');if(!m)return .3;
   const n=parseInt(m[1],16),f=v=>{v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4);};
@@ -5839,7 +5904,7 @@ function cupMatchRow(m,ri,mi){
 }
 function renderCups(){
   const user=getUserTeam(),c=G.cup,it=G.intl;
-  const tabs=`<div class="filters"><div class="filter-group">${chip('Copa Argentina',UI.cupsTab==='cup',"setUI('cupsTab','cup')")}${chip('Libertadores'+(G.lib&&G.lib.userIn?' ●':''),UI.cupsTab==='lib',"setUI('cupsTab','lib')")}${chip('Sudamericana'+(G.sud&&G.sud.userIn?' ●':''),UI.cupsTab==='intl',"setUI('cupsTab','intl')")}${chip('Promoción'+(promoActive()?' ●':''),UI.cupsTab==='promo',"setUI('cupsTab','promo')")}</div></div>`;
+  const tabs=`<div class="filters"><div class="filter-group">${chip('Copa Argentina',UI.cupsTab==='cup',"setUI('cupsTab','cup')")}${chip('Libertadores'+(G.lib&&G.lib.userIn?' ●':''),UI.cupsTab==='lib',"setUI('cupsTab','lib')")}${chip('Sudamericana'+(G.sud&&G.sud.userIn?' ●':''),UI.cupsTab==='intl',"setUI('cupsTab','intl')")}${chip('Champions',UI.cupsTab==='ucl',"setUI('cupsTab','ucl')")}${chip('Promoción'+(promoActive()?' ●':''),UI.cupsTab==='promo',"setUI('cupsTab','promo')")}</div></div>`;
   let body='';
   if(UI.cupsTab==='cup'){
     let status;
@@ -5853,6 +5918,8 @@ function renderCups(){
     body=`<div class="panel" style="margin-bottom:14px"><div class="section-row"><h3>Copa Argentina ${G.season}</h3>${status}</div><p class="text-muted">Eliminación directa a partido único (con penales si hay empate) entre los 80 clubes de las 4 divisiones. Primero se juegan dos previas entre equipos de la misma categoría (Primera C y luego B Metropolitana); los 64 que llegan arman los 32avos, donde cada equipo de Primera se cruza con uno de abajo y recién se miden entre ellos en las últimas instancias. Cada ronda tiene su propio corte, justo antes de la fecha de liga que le corresponde. El campeón recibe ${compactMoney(CUP_PRIZES[CUP_PRIZES.length-1])} y clasifica a la Copa Libertadores.</p></div>${pend}${rounds.map(({r,ri},i)=>`<details class="panel cup-round" style="margin-bottom:10px" ${i===0?'open':''}><summary><strong>${r.name}</strong> <span class="small text-muted">· ${r.matches.length} partido(s)</span></summary><div class="fixture-list" style="margin-top:10px">${r.matches.slice().sort((a,b)=>((b.home===user.id||b.away===user.id)?1:0)-((a.home===user.id||a.away===user.id)?1:0)).map(m=>cupMatchRow(m,ri,r.matches.indexOf(m))).join('')}</div></details>`).join('')||'<div class="empty">Todavía no se jugó ninguna ronda. La Copa arranca en la fecha '+(cupRoundOf(0)||'—')+'.</div>'}`;
   }else if(UI.cupsTab==='lib'){
     body=compTabHTML('lib');
+  }else if(UI.cupsTab==='ucl'){
+    body=uclTabHTML();
   }else if(UI.cupsTab==='promo'){
     body=promoTabHTML();
   }else{
@@ -5880,7 +5947,7 @@ function renderStats(){
     const top=(title,sorter,fmt)=>`<div class="panel"><h3>${title}</h3>${list.length?list.slice().sort(sorter).slice(0,6).map((t,i)=>`<div class="log-item ${t.id===user.id?'user-row':''}"><span class="team-cell">${i+1}. ${crest(t)}<span>${esc(t.n)}</span></span><span class="small"><strong>${fmt(t)}</strong></span></div>`).join(''):'<div class="empty">Sin datos todavía.</div>'}</div>`;
     body=`<div class="section-row" style="margin-bottom:10px"><h3>Equipos · ${divName}</h3>${divChips}</div><div class="grid grid-3">${top('Mejores ataques',(a,b)=>b.gf-a.gf,t=>t.gf+' goles')}${top('Mejores defensas',(a,b)=>a.ga-b.ga,t=>t.ga+' en contra')}${top('Más victorias',(a,b)=>b.wins-a.wins,t=>t.wins+' victorias')}</div>`;
   }else{
-    const h=G.seasonHistory||[];
+    const h=(G.seasonHistory||[]).filter(x=>x.club===user.n).map(x=>Object.assign({pts:'—',champion:'—',cup:'—',intl:'—'},x));
     body=`<div class="panel"><div class="section-row"><h3>Historial de temporadas</h3><span class="small text-muted">${esc(user.n)}</span></div>${h.length?`<div class="table-wrap"><table><thead><tr><th>Temp.</th><th>Competencia</th><th>Puesto</th><th>Pts</th><th>Campeón</th><th>Objetivo</th><th>Copa Arg.</th><th>Internacional</th><th>Goleador</th></tr></thead><tbody>${h.slice().reverse().map(x=>`<tr><td>${x.season}</td><td>${esc(x.comp)}</td><td><strong>${x.pos}º</strong></td><td>${x.pts}</td><td>${esc(x.champion)}</td><td>${x.met?'<span class="badge badge-good">Cumplido</span>':'<span class="badge badge-poor">No cumplido</span>'}</td><td>${esc(x.cup)}</td><td>${esc(x.intl)}</td><td>${x.scorer?`${esc(x.scorer.n)} (${x.scorer.g})`:'–'}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">Todavía no terminó ninguna temporada.</div>'}</div>`;
   }
   document.getElementById('view-stats').innerHTML=`<div class="page-head"><div><div class="eyebrow">Números de la temporada</div><h2>Estadísticas</h2><p>Goleadores, asistidores, rendimiento de tu plantel y el historial de tu carrera.</p></div></div><div class="filters"><div class="filter-group">${tabs.map(([k,l])=>chip(l,UI.statsTab===k,`setUI('statsTab','${k}')`)).join('')}</div></div>${body}`;
@@ -6065,6 +6132,16 @@ function tieHTML(t,final){
   const sc=final?(t.l1?`${t.l1.hg} - ${t.l1.ag}${t.pens?` (${t.pens[0]}-${t.pens[1]} p.)`:''}`:'vs')
     :(t.l1?`Ida ${t.l1.hg}-${t.l1.ag}${t.l2?` · Vuelta ${t.l2.hg}-${t.l2.ag}`:''}${t.agg?` · Global ${t.agg[0]}-${t.agg[1]}${t.pens?` (${t.pens[0]}-${t.pens[1]} p.)`:''}`:''}`:'Pendiente');
   return `<div class="tie ${mine?'mine':''}"><div class="${t.w===t.a?'w':''}">${tChip(t.a)}</div><div class="sc">${sc}</div><div class="${t.w===t.b?'w':''}">${tChip(t.b)}</div></div>`;
+}
+function uclTabHTML(){
+  const U=G.ucl&&G.ucl.season===G.season?G.ucl:null;
+  if(!U)return '<div class="panel"><div class="empty">La Champions se sortea junto con la primera fecha de la Libertadores.</div></div>';
+  const nm=id=>(getTeam(id)||{}).n||'—';
+  const side=(id,w)=>`<div class="${w===id?'w':''}">${crest(getTeam(id),'table')} ${esc(nm(id))}</div>`;
+  const head=`<div class="panel"><div class="section-row"><h3>Champions League ${U.season}</h3>${U.champion?`<span class="badge badge-good">🏆 ${esc(nm(U.champion))}</span>`:`<span class="badge badge-avg">${esc((LIB_PHASES[U.phase]||{name:''}).name)}</span>`}</div><p class="text-muted">Se juega por simulación, al mismo ritmo que la Libertadores. El campeón enfrenta al campeón de América en la Copa Intercontinental.</p></div>`;
+  const ko=U.ko.slice().reverse().map(r=>`<div class="panel" style="margin-top:14px"><h3>${esc(r.name)}</h3>${r.ties.map(t=>`<div class="tie">${side(t.a,t.w)}<div class="sc">${!t.l1?'vs':t.l2?(t.l1.ag+t.l2.hg)+' - '+(t.l1.hg+t.l2.ag):r.name==='Final'?t.l1.hg+' - '+t.l1.ag:t.l1.ag+' - '+t.l1.hg}${t.pens?` <small>(${t.pens[0]}-${t.pens[1]} p.)</small>`:''}</div>${side(t.b,t.w)}</div>`).join('')}</div>`).join('');
+  const groups=`<div class="grid grid-2" style="margin-top:14px">${U.groups.map(g=>`<div class="panel"><h3>${g.name}</h3><div class="table-wrap"><table><thead><tr><th>Equipo</th><th>PJ</th><th>DG</th><th>Pts</th></tr></thead><tbody>${uclOrder(g).map((id,i)=>`<tr${i<2?' style="font-weight:700"':''}><td>${crest(getTeam(id),'table')} ${esc(nm(id))}</td><td>${g.rows[id].pj}</td><td>${g.rows[id].gf-g.rows[id].ga}</td><td>${g.rows[id].pts}</td></tr>`).join('')}</tbody></table></div></div>`).join('')}</div>`;
+  return head+ko+groups;
 }
 function compTabHTML(key){
   return onComp(key,()=>{
@@ -10332,7 +10409,7 @@ function champInfo(o){
   const best=teamPlayers(u.id).slice().sort((a,b)=>(b.g||0)-(a.g||0))[0];
   const scorer=best&&best.g>0?`${esc(best.name)} · ${best.g} gol${best.g===1?'':'es'}`:null;
   const T={
-    liga:{big:'¡CAMPEONES!',sub:'Ganaron '+esc(o.label||''),icon:'cup'},
+    liga:{big:'¡CAMPEONES!',sub:'Ganaron '+esc(o.label||'')+(o.up?' y suben a '+esc(o.up):''),icon:'cup'},
     up:{big:'¡ASCENSO!',sub:'Suben a '+esc(o.label||''),icon:'up'},
     ca:{big:'¡CAMPEONES!',sub:'Copa Argentina '+G.season,icon:'cup'},
     lib:{big:'¡CAMPEONES DE AMÉRICA!',sub:'Copa Libertadores '+G.season,icon:'cup'},
@@ -10344,6 +10421,7 @@ function champInfo(o){
   if(o.pts!=null)rows.push(['Puntos',o.pts]);
   if(o.pos!=null&&o.kind==='up')rows.push(['Puesto final',o.pos+'º']);
   if(o.prize)rows.push(['Premio',money(o.prize)]);
+  if(o.prom)rows.push(['Promoción ganada',esc(o.prom)]);
   if(scorer)rows.push(['Goleador del equipo',scorer]);
   return {T,rows};
 }
@@ -11288,14 +11366,14 @@ async function onPoll(manual){
     }
     const lg=await sb(`/rest/v1/leagues?id=eq.${ON.member.league_id}&select=season,round,next_tick`);
     if(!lg.length)return;
-    const cut=!!ON.next&&ON.next!==lg[0].next_tick&&G.seasonFinished; // en el receso la fecha no cambia: recargo en cada corte
+    const cut=!!ON.next&&ON.next!==lg[0].next_tick&&(G.seasonFinished||promoActive()); // en el receso la fecha no cambia: recargo en cada corte
     ON.next=lg[0].next_tick;
     const moved=lg[0].round!==ON.round||lg[0].season!==ON.season;
     if(moved||cut){
       ON.busy=true;const prevRound=ON.round;
       try{
         const r=await onLoadLeague(false);
-        if(r==='ok'){closeModal();ON.ready=true;renderAll();if(moved)onAfterTick(prevRound);}
+        if(r==='ok'){closeModal();ON.ready=true;renderAll();if(moved)onAfterTick(prevRound);else{onAutoBC();onChampCheck();}}
       }finally{ON.busy=false;}
     }else if(manual)toast('Ya estás al día.');
     onLabels();
@@ -11487,6 +11565,8 @@ function onMyPlayed(){
   try{(G.cup&&G.cup.rounds||[]).forEach((r,ri)=>(r.matches||[]).forEach((m,mi)=>{if((m.home===me||m.away===me)&&m.rec&&m.rec.events)out.push({id:'C:'+S+':'+ri+':'+mi,rec:()=>recFromCup(m,r.stage)});}));}catch(e){}
   try{(G.tor&&G.tor.season===S&&G.tor.rounds||[]).forEach(R=>R.matches.forEach(m=>{if((m.home===me||m.away===me)&&m.rec&&m.rec.events)out.push({id:'T:'+S+':'+R.round,rec:()=>Object.assign(recFromCup(m,0),{comp:'TORNEO DE MANAGERS',kicker:R.name.toUpperCase()})});}));}catch(e){}
   try{G.fixtures.forEach(f=>{if(f.played&&f.events&&(f.home===me||f.away===me))out.push({id:'L:'+S+':'+f.round,rec:()=>recFromFixture(f)});});}catch(e){}
+  try{const P=G.promo;((P&&P.res)||[]).forEach((list,ph)=>(list||[]).forEach(m=>{if((m.home===me||m.away===me)&&m.rec&&m.rec.events)out.push({id:'P:'+S+':'+ph,rec:()=>recFromPromoRes(m,PROMO_STAGES[ph])});}));}catch(e){}
+  (G.extraRecs||[]).forEach(x=>{const r=x.rec;if(r&&r.events&&(r.home===me||r.away===me))out.push({id:'X:'+x.season+':'+x.id,rec:()=>r});});
   return out;
 }
 function onAutoBC(){
@@ -11526,10 +11606,11 @@ function onChampCheck(){
   if(G.cup&&G.cup.champion===me)add('ca-'+S,{k:'ca-'+S,kind:'ca',prize:CUP_PRIZES[5]});
   if(G.lib&&G.lib.champion===me)add('lib-'+S,{k:'lib-'+S,kind:'lib'});
   if(G.sud&&G.sud.champion===me)add('sud-'+S,{k:'sud-'+S,kind:'sud'});
-  const h=(G.seasonHistory||[]).slice(-1)[0];
-  if(h&&h.season>=S-1&&h.club===getTeam(me).n){
-    if(h.pos===1)add('liga-'+h.season,{k:'liga-'+h.season,kind:'liga',label:divLabel(h.division),prize:DIV_CHAMP_PRIZE[h.division]});
-    else if(h.promoted&&h.division>1)add('up-'+h.season,{k:'up-'+h.season,kind:'up',label:divLabel(h.division-1),pos:h.pos});
+  const h=(G.seasonHistory||[]).filter(x=>x.club===getTeam(me).n).pop();
+  if(h&&h.season>=S-1){
+    const pm=((G.pendingMoves||{}).promos||[]).find(x=>x.lo===me&&x.w===me),prom=pm?getTeam(pm.up).n+' · '+pm.txt:'';
+    if(h.pos===1)add('liga-'+h.season,{k:'liga-'+h.season,kind:'liga',label:divLabel(h.division),prize:DIV_CHAMP_PRIZE[h.division],up:h.promoted&&h.division>1?divLabel(h.division-1):''});
+    else if(h.promoted&&h.division>1)add('up-'+h.season,{k:'up-'+h.season,kind:'up',label:divLabel(h.division-1),pos:h.pos,prom});
     const c=h.champ||{};
     if(c.ca)add('ca-'+h.season,{k:'ca-h'+h.season,kind:'ca',prize:CUP_PRIZES[5]});
     if(c.lib)add('lib-'+h.season,{k:'lib-h'+h.season,kind:'lib'});
@@ -11724,7 +11805,8 @@ compTabHTML=function(key){
 // Que toca en el proxima fecha: partidos de copa de esta fecha (si hay) o la fecha de liga
 function onCutInfo(){
   try{
-    if(G.seasonFinished)return {kind:'fin',text:'Cierre de temporada: se juegan las copas de cierre y después arranca la nueva.'};
+    if(G.seasonFinished){const me=G.userTeamId,S=(G.extrasPending&&G.extrasPending.steps)||[],x=S.find(s=>s.a===me||s.b===me);return {kind:'fin',text:x?x.name+' vs '+(getTeam(x.a===me?x.b:x.a)||{}).n+(x===S[0]?' (en esta fecha)':''):S.length?'Se juegan las copas de cierre (tu club no participa en este momento).':'Receso: en las próximas fechas arranca la nueva temporada.'};}
+    if(promoActive()){const n=promoUserNext();return {kind:'liga',text:n?n.stage.name+': '+getTeam(n.home).n+' vs '+getTeam(n.away).n:'Se juegan las promociones (tu club no participa).'};}
     const r=Math.min(G.round,getSeasonRounds());
     const due=G.midDone!==r&&!promoActive()&&(cupDueThisRound(r)||libDueThisRound(r)||sudDueThisRound(r)||torDue(r));
     if(due){
@@ -11735,6 +11817,12 @@ function onCutInfo(){
     return {kind:'liga',text:f?'Fecha '+r+': '+getTeam(f.home).n+' vs '+getTeam(f.away).n:'Fecha '+r+' (tu club no juega).'};
   }catch(e){return null;}
 }
+const _onCalAll=calAllEvents;
+calAllEvents=function(){
+  const out=_onCalAll.apply(this,arguments);
+  try{const me=G.userTeamId;((G.extrasPending&&G.extrasPending.steps)||[]).forEach((s,i)=>{if(s.a===me||s.b===me)out.push({d:calAdd(calRoundDate(getSeasonRounds()),7+3*i),k:'C',t:s.name+' vs '+getTeam(s.a===me?s.b:s.a).n,o:null});});}catch(e){}
+  return out;
+};
 const _onRenderOverview=renderOverview;
 renderOverview=function(){
   _onRenderOverview.apply(this,arguments);
@@ -11956,51 +12044,6 @@ function tourHow(){
 const _tourLogin=onLoginScreen;onLoginScreen=function(){_tourLogin.apply(this,arguments);tourHow();};
 const _tourJoin=onJoinScreen;onJoinScreen=function(){_tourJoin.apply(this,arguments);if(!(ON&&ON.member))tourHow();};
 tourHow();
-</script>
-<style id="cumple-css">
-#cumple{position:fixed;top:0;right:0;bottom:0;left:0;pointer-events:none;overflow:hidden;z-index:5000}
-#cumple i{position:absolute;top:-14px;width:7px;height:11px;border-radius:2px;opacity:.85;animation:cu-fall linear infinite}
-#cumple b{position:absolute;bottom:-90px;font-size:34px;font-weight:400;opacity:.9;animation:cu-rise linear infinite}
-#cumple-tag{position:fixed;left:50%;bottom:calc(10px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:5001;display:flex;align-items:center;gap:8px;max-width:calc(100vw - 20px);white-space:nowrap;padding:8px 16px;border:2px solid #ffd75e;border-radius:999px;background:linear-gradient(90deg,#5b2a86,#b1246b,#d9631e);color:#fff;font:900 14px Inter,system-ui,sans-serif;box-shadow:0 8px 26px #000a;cursor:pointer;animation:cu-beat 1.6s ease-in-out infinite}
-#cumple-tag.mini{left:auto;right:10px;transform:none;padding:7px 10px;font-size:18px;animation:none}
-#cumple-tag.mini span{display:none}
-@media (orientation:portrait) and (max-width:700px){#cumple-tag{bottom:calc(72px + env(safe-area-inset-bottom,0px));font-size:12px}}
-@keyframes cu-fall{to{transform:translate3d(30px,110vh,0) rotate(720deg)}}
-@keyframes cu-rise{0%{transform:translate3d(0,0,0)}50%{transform:translate3d(18px,-62vh,0)}100%{transform:translate3d(-8px,-125vh,0)}}
-@keyframes cu-beat{50%{filter:brightness(1.3)}}
-@media (prefers-reduced-motion:reduce){#cumple{display:none}#cumple-tag{animation:none}}
-</style>
-<script id="cumple-js">
-// Cumpleaños de Petotti: solo en su cuenta y solo el 29/12/2026 (hora de Argentina)
-(function(){
-  const hoy=()=>{try{return new Intl.DateTimeFormat('en-CA',{timeZone:'America/Argentina/Buenos_Aires',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())==='2026-12-29';}catch(e){return false;}};
-  // solo en la cuenta de Petotti (dirige Independiente, Chacarita y Los Andes)
-  const esEl=()=>{try{return (ON.members||[]).some(m=>['ind','chacarita','losandes'].includes(m.team_id));}catch(e){return false;}};
-  const RE=/pett?ott?i/i,MARK=' 🎂';let obs=null,pend=0;
-  const marcar=()=>{pend=0;const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT),l=[];let n;
-    while((n=w.nextNode())){const p=n.parentNode;if(p&&!/^(SCRIPT|STYLE|TEXTAREA|OPTION)$/.test(p.nodeName)&&!p.closest('#cumple-tag')&&RE.test(n.nodeValue)&&!n.nodeValue.includes('🎂'))l.push(n);}
-    l.forEach(t=>{t.nodeValue=t.nodeValue.trimEnd()+MARK+(/\s$/.test(t.nodeValue)?' ':'');});};
-  function apagar(){['cumple','cumple-tag'].forEach(id=>{const e=document.getElementById(id);if(e)e.remove();});if(obs){obs.disconnect();obs=null;}}
-  function fiesta(){
-    let c=document.getElementById('cumple');if(c)c.remove();c=document.createElement('div');c.id='cumple';c.setAttribute('aria-hidden','true');
-    const col=['#ffd75e','#ff5fa2','#4cc9f0','#80ed99','#ffffff','#ff8a1f'];let h='';
-    for(let i=0;i<34;i++)h+=`<i style="left:${(i*29.7)%100}%;background:${col[i%col.length]};animation-duration:${4+(i%5)}s;animation-delay:-${(i*.53)%7}s"></i>`;
-    ['🎈','🎉','🎈','🎁','🎈','⚽','🎈'].forEach((e,i)=>h+=`<b style="left:${4+i*14}%;animation-duration:${9+(i%4)*2}s;animation-delay:${i*1.3}s">${e}</b>`);
-    c.innerHTML=h;document.body.appendChild(c);
-    const t=document.getElementById('cumple-tag');if(t)t.classList.remove('mini');
-    clearTimeout(fiesta.t);fiesta.t=setTimeout(()=>{const x=document.getElementById('cumple');if(x)x.remove();const y=document.getElementById('cumple-tag');if(y)y.classList.add('mini');},20000);
-  }
-  function prender(){
-    if(document.getElementById('cumple-tag'))return;
-    const t=document.createElement('button');t.type='button';t.id='cumple-tag';t.setAttribute('aria-label','Feliz cumpleaños, Petotti');
-    t.innerHTML='🎂 <span>¡Feliz cumpleaños, Petotti!</span> 🎉';t.onclick=fiesta;document.body.appendChild(t);
-    obs=new MutationObserver(()=>{if(!pend)pend=setTimeout(marcar,200);});obs.observe(document.body,{childList:true,subtree:true,characterData:true});
-    marcar();fiesta();
-  }
-  const revisar=()=>{if(hoy()&&esEl())prender();else apagar();};
-  revisar();setInterval(revisar,2000);
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden){revisar();if(hoy()&&esEl())fiesta();}});
-})();
 </script>
 </body>
 </html>
